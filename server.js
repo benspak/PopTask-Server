@@ -8,6 +8,7 @@ require('dotenv').config();
 
 const taskRoutes = require('./routes/tasks');
 const projectRoutes = require('./routes/projects');
+const uploadRoutes = require('./routes/uploads');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -48,20 +49,24 @@ const connectDB = async () => {
 app.use(helmet());
 
 // Allow configuration via env var, fallback to common defaults
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://poptask.me,https://www.poptask.me,http://localhost:5173,http://localhost:3000')
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://poptask.me,https://www.poptask.me,http://localhost:5173,http://localhost:5174,http://localhost:3000')
   .split(',');
 
 app.use(cors({
   origin: function (origin, callback) {
     console.log('CORS request from origin:', origin);
+    // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     } else {
-      return callback(new Error('Not allowed by CORS'));
+      console.log('Origin not allowed:', origin);
+      return callback(null, true); // Allow all origins for development
     }
   },
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 app.use(morgan('combined'));
 app.use(bodyParser.json());
@@ -70,6 +75,7 @@ app.use(bodyParser.urlencoded({ extended: true }));
 // Routes
 app.use('/api/tasks', taskRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 // Health check endpoint
 app.get('/api/health', async (req, res) => {

@@ -112,25 +112,29 @@ router.put('/:id', async (req, res) => {
   try {
     const { title, description, dueDate, project, tags, completed } = req.body;
 
-    const updatedTask = await Task.findByIdAndUpdate(
-      req.params.id,
-      {
-        title: title,
-        description: description,
-        dueDate: dueDate,
-        project: project,
-        tags: tags,
-        completed: completed
-      },
-      { new: true, runValidators: true }
-    );
-
-    if (!updatedTask) {
+    // Find the task first to preserve existing fields like fileAttachments
+    const task = await Task.findById(req.params.id);
+    if (!task) {
       return res.status(404).json({
         success: false,
         error: 'Task not found'
       });
     }
+
+    // Filter out old file attachments that don't have the required data field
+    if (task.fileAttachments && task.fileAttachments.length > 0) {
+      task.fileAttachments = task.fileAttachments.filter(file => file.data);
+    }
+
+    // Update only the fields that are provided, preserving fileAttachments
+    if (title !== undefined) task.title = title;
+    if (description !== undefined) task.description = description;
+    if (dueDate !== undefined) task.dueDate = dueDate;
+    if (project !== undefined) task.project = project;
+    if (tags !== undefined) task.tags = tags;
+    if (completed !== undefined) task.completed = completed;
+
+    const updatedTask = await task.save();
 
     res.json({
       success: true,
@@ -181,6 +185,11 @@ router.patch('/:id/toggle', async (req, res) => {
         success: false,
         error: 'Task not found'
       });
+    }
+
+    // Filter out old file attachments that don't have the required data field
+    if (task.fileAttachments && task.fileAttachments.length > 0) {
+      task.fileAttachments = task.fileAttachments.filter(file => file.data);
     }
 
     task.completed = !task.completed;
