@@ -89,7 +89,7 @@ router.post('/', async (req, res) => {
     }
 
     // Check if project already exists
-    const existingProject = await Project.findOne({ name: name.toLowerCase() });
+    const existingProject = await Project.findOne({ name: name });
     if (existingProject) {
       return res.status(400).json({
         success: false,
@@ -98,7 +98,7 @@ router.post('/', async (req, res) => {
     }
 
     const newProject = new Project({
-      name: name.toLowerCase(),
+      name: name,
       description: description || '',
       color: color || '#3182CE'
     });
