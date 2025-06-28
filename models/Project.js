@@ -19,6 +19,21 @@ const projectSchema = new mongoose.Schema({
   active: {
     type: Boolean,
     default: true
+  },
+  // Sharing fields
+  shareToken: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
+  sharePermission: {
+    type: String,
+    enum: ['readonly', 'editable'],
+    default: 'readonly'
+  },
+  isShared: {
+    type: Boolean,
+    default: false
   }
 }, {
   timestamps: true
@@ -27,5 +42,6 @@ const projectSchema = new mongoose.Schema({
 // Index for better query performance
 projectSchema.index({ name: 1 });
 projectSchema.index({ active: 1 });
+projectSchema.index({ shareToken: 1 });
 
 module.exports = mongoose.model('Project', projectSchema);

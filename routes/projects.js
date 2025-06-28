@@ -1,5 +1,6 @@
 const express = require('express');
 const Project = require('../models/Project');
+const { generateShareToken, generateShareUrl, isValidSharePermission } = require('../utils/shareUtils');
 const router = express.Router();
 
 // Utility function to handle errors consistently
@@ -166,6 +167,146 @@ router.delete('/:id', async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'deleting project');
+  }
+});
+
+// Create share link for project
+router.post('/:id/share', async (req, res) => {
+  try {
+    const { permission = 'readonly' } = req.body;
+
+    if (!isValidSharePermission(permission)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid permission. Must be "readonly" or "editable"'
+      });
+    }
+
+    const project = await Project.findById(req.params.id);
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        error: 'Project not found'
+      });
+    }
+
+    // Generate new share token if not already shared
+    if (!project.shareToken) {
+      project.shareToken = generateShareToken();
+    }
+
+    project.sharePermission = permission;
+    project.isShared = true;
+
+    const updatedProject = await project.save();
+    const shareUrl = generateShareUrl('project', project.shareToken);
+
+    res.json({
+      success: true,
+      data: {
+        project: updatedProject,
+        shareUrl,
+        shareToken: project.shareToken
+      },
+      message: 'Share link created successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'creating share link');
+  }
+});
+
+// Get shared project by token
+router.get('/shared/:token', async (req, res) => {
+  try {
+    const project = await Project.findOne({
+      shareToken: req.params.token,
+      isShared: true
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        error: 'Shared project not found or no longer available'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        project,
+        sharePermission: project.sharePermission
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching shared project');
+  }
+});
+
+// Update shared project (if editable)
+router.put('/shared/:token', async (req, res) => {
+  try {
+    const project = await Project.findOne({
+      shareToken: req.params.token,
+      isShared: true
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        error: 'Shared project not found or no longer available'
+      });
+    }
+
+    if (project.sharePermission !== 'editable') {
+      return res.status(403).json({
+        success: false,
+        error: 'This shared project is read-only'
+      });
+    }
+
+    const { name, description, color } = req.body;
+
+    // Update only the fields that are provided
+    if (name !== undefined) project.name = name;
+    if (description !== undefined) project.description = description;
+    if (color !== undefined) project.color = color;
+
+    const updatedProject = await project.save();
+
+    res.json({
+      success: true,
+      data: updatedProject,
+      message: 'Shared project updated successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'updating shared project');
+  }
+});
+
+// Disable sharing for project
+router.delete('/:id/share', async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        error: 'Project not found'
+      });
+    }
+
+    project.shareToken = null;
+    project.sharePermission = 'readonly';
+    project.isShared = false;
+
+    const updatedProject = await project.save();
+
+    res.json({
+      success: true,
+      data: updatedProject,
+      message: 'Sharing disabled successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'disabling sharing');
   }
 });
 

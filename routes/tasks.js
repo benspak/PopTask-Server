@@ -1,5 +1,6 @@
 const express = require('express');
 const Task = require('../models/Task');
+const { generateShareToken, generateShareUrl, isValidSharePermission } = require('../utils/shareUtils');
 const router = express.Router();
 
 // Utility function to handle errors consistently
@@ -223,6 +224,149 @@ router.patch('/:id/toggle', async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'toggling task completion');
+  }
+});
+
+// Create share link for task
+router.post('/:id/share', async (req, res) => {
+  try {
+    const { permission = 'readonly' } = req.body;
+
+    if (!isValidSharePermission(permission)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid permission. Must be "readonly" or "editable"'
+      });
+    }
+
+    const task = await Task.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        error: 'Task not found'
+      });
+    }
+
+    // Generate new share token if not already shared
+    if (!task.shareToken) {
+      task.shareToken = generateShareToken();
+    }
+
+    task.sharePermission = permission;
+    task.isShared = true;
+
+    const updatedTask = await task.save();
+    const shareUrl = generateShareUrl('task', task.shareToken);
+
+    res.json({
+      success: true,
+      data: {
+        task: updatedTask,
+        shareUrl,
+        shareToken: task.shareToken
+      },
+      message: 'Share link created successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'creating share link');
+  }
+});
+
+// Get shared task by token
+router.get('/shared/:token', async (req, res) => {
+  try {
+    const task = await Task.findOne({
+      shareToken: req.params.token,
+      isShared: true
+    });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        error: 'Shared task not found or no longer available'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        task,
+        sharePermission: task.sharePermission
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching shared task');
+  }
+});
+
+// Update shared task (if editable)
+router.put('/shared/:token', async (req, res) => {
+  try {
+    const task = await Task.findOne({
+      shareToken: req.params.token,
+      isShared: true
+    });
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        error: 'Shared task not found or no longer available'
+      });
+    }
+
+    if (task.sharePermission !== 'editable') {
+      return res.status(403).json({
+        success: false,
+        error: 'This shared task is read-only'
+      });
+    }
+
+    const { title, description, dueDate, project, tags, completed } = req.body;
+
+    // Update only the fields that are provided
+    if (title !== undefined) task.title = title;
+    if (description !== undefined) task.description = description;
+    if (dueDate !== undefined) task.dueDate = dueDate;
+    if (project !== undefined) task.project = project;
+    if (tags !== undefined) task.tags = tags;
+    if (completed !== undefined) task.completed = completed;
+
+    const updatedTask = await task.save();
+
+    res.json({
+      success: true,
+      data: updatedTask,
+      message: 'Shared task updated successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'updating shared task');
+  }
+});
+
+// Disable sharing for task
+router.delete('/:id/share', async (req, res) => {
+  try {
+    const task = await Task.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        error: 'Task not found'
+      });
+    }
+
+    task.shareToken = null;
+    task.sharePermission = 'readonly';
+    task.isShared = false;
+
+    const updatedTask = await task.save();
+
+    res.json({
+      success: true,
+      data: updatedTask,
+      message: 'Sharing disabled successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'disabling sharing');
   }
 });
 

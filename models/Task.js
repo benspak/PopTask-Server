@@ -33,6 +33,21 @@ const taskSchema = new mongoose.Schema({
     enum: ['low', 'medium', 'high'],
     default: 'medium'
   },
+  // Sharing fields
+  shareToken: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
+  sharePermission: {
+    type: String,
+    enum: ['readonly', 'editable'],
+    default: 'readonly'
+  },
+  isShared: {
+    type: Boolean,
+    default: false
+  },
   fileAttachments: [{
     filename: {
       type: String,
@@ -72,5 +87,6 @@ taskSchema.index({ title: 1 });
 taskSchema.index({ project: 1 });
 taskSchema.index({ completed: 1 });
 taskSchema.index({ dueDate: 1 });
+taskSchema.index({ shareToken: 1 });
 
 module.exports = mongoose.model('Task', taskSchema);
