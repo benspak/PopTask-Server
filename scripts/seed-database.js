@@ -7,6 +7,11 @@ const Project = require('../models/Project');
 // Sample projects data
 const sampleProjects = [
   {
+    name: 'general',
+    description: 'General tasks and miscellaneous work',
+    color: '#805AD5'
+  },
+  {
     name: 'marketing',
     description: 'Campaign management & analytics',
     color: '#3182CE'
@@ -68,6 +73,30 @@ const sampleTasks = [
     dueDate: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     project: 'techdev',
     tags: ['meeting', 'coordination'],
+    completed: true
+  },
+  {
+    title: 'Review email inbox',
+    description: 'Go through pending emails, respond to urgent messages, and organize important communications. Flag items that require follow-up action.',
+    dueDate: new Date().toISOString().split('T')[0],
+    project: 'general',
+    tags: ['email', 'communication'],
+    completed: false
+  },
+  {
+    title: 'Update personal calendar',
+    description: 'Review and update personal schedule, add important deadlines, and block time for focused work sessions. Ensure all commitments are properly scheduled.',
+    dueDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    project: 'general',
+    tags: ['planning', 'organization'],
+    completed: false
+  },
+  {
+    title: 'Backup important files',
+    description: 'Create backup copies of important documents and project files. Ensure all critical data is safely stored in cloud storage or external drives.',
+    dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    project: 'general',
+    tags: ['backup', 'maintenance'],
     completed: true
   }
 ];
