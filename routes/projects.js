@@ -2,6 +2,47 @@ const express = require('express');
 const Project = require('../models/Project');
 const router = express.Router();
 
+// Utility function to handle errors consistently
+const handleError = (error, res, operation = 'operation') => {
+  console.error(`Error ${operation}:`, error.message);
+
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // Handle specific error types
+  if (error.name === 'ValidationError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Validation Error',
+      message: 'Please check your input data and try again.'
+    });
+  }
+
+  if (error.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid Data',
+      message: 'The provided data is not in the correct format.'
+    });
+  }
+
+  if (error.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      error: 'Duplicate Entry',
+      message: 'This item already exists.'
+    });
+  }
+
+  // Generic error response
+  res.status(500).json({
+    success: false,
+    error: 'Server Error',
+    message: isProduction
+      ? 'Something went wrong. Please try again later.'
+      : error.message
+  });
+};
+
 // Get all projects
 router.get('/', async (req, res) => {
   try {
@@ -12,11 +53,7 @@ router.get('/', async (req, res) => {
       count: projects.length
     });
   } catch (error) {
-    console.error('Error fetching projects:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'fetching projects');
   }
 });
 
@@ -35,11 +72,7 @@ router.get('/:id', async (req, res) => {
       data: project
     });
   } catch (error) {
-    console.error('Error fetching project:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'fetching project');
   }
 });
 
@@ -78,11 +111,7 @@ router.post('/', async (req, res) => {
       message: 'Project created successfully'
     });
   } catch (error) {
-    console.error('Error creating project:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'creating project');
   }
 });
 
@@ -114,11 +143,7 @@ router.put('/:id', async (req, res) => {
       message: 'Project updated successfully'
     });
   } catch (error) {
-    console.error('Error updating project:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'updating project');
   }
 });
 
@@ -140,11 +165,7 @@ router.delete('/:id', async (req, res) => {
       message: 'Project deleted successfully'
     });
   } catch (error) {
-    console.error('Error deleting project:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'deleting project');
   }
 });
 

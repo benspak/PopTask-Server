@@ -79,6 +79,47 @@ const checkForDuplicateFile = async (taskId, fileHash, originalName) => {
   }
 };
 
+// Utility function to handle errors consistently
+const handleError = (error, res, operation = 'operation') => {
+  console.error(`Error ${operation}:`, error.message);
+
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // Handle specific error types
+  if (error.name === 'ValidationError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Validation Error',
+      message: 'Please check your input data and try again.'
+    });
+  }
+
+  if (error.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid Data',
+      message: 'The provided data is not in the correct format.'
+    });
+  }
+
+  if (error.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      error: 'Duplicate Entry',
+      message: 'This item already exists.'
+    });
+  }
+
+  // Generic error response
+  res.status(500).json({
+    success: false,
+    error: 'Server Error',
+    message: isProduction
+      ? 'Something went wrong. Please try again later.'
+      : error.message
+  });
+};
+
 // Upload file for a specific task
 router.post('/task/:taskId', upload.single('file'), async (req, res) => {
   try {
@@ -144,11 +185,7 @@ router.post('/task/:taskId', upload.single('file'), async (req, res) => {
       message: 'File uploaded successfully'
     });
   } catch (error) {
-    console.error('Error uploading file:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'uploading file');
   }
 });
 
@@ -185,11 +222,7 @@ router.delete('/task/:taskId/file/:filename', async (req, res) => {
       message: 'File deleted successfully'
     });
   } catch (error) {
-    console.error('Error deleting file:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'deleting file');
   }
 });
 
@@ -237,11 +270,7 @@ router.get('/files/:filename', async (req, res) => {
     // Send the file data
     res.send(fileAttachment.data);
   } catch (error) {
-    console.error('Error serving file:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'serving file');
   }
 });
 

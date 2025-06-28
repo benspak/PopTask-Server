@@ -25,7 +25,7 @@ const connectDB = async () => {
 
     // Handle connection events
     mongoose.connection.on('error', (err) => {
-      console.error('❌ MongoDB connection error:', err);
+      console.error('❌ MongoDB connection error:', err.message);
     });
 
     mongoose.connection.on('disconnected', () => {
@@ -41,6 +41,10 @@ const connectDB = async () => {
 
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
+    // Don't expose connection details in production
+    if (process.env.NODE_ENV === 'production') {
+      console.error('Database connection failed. Please check your configuration.');
+    }
     process.exit(1);
   }
 };
@@ -65,7 +69,7 @@ app.use(cors({
     }
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 app.use(morgan('combined'));
@@ -88,20 +92,52 @@ app.get('/api/health', async (req, res) => {
       timestamp: new Date().toISOString()
     });
   } catch (error) {
+    console.error('Health check error:', error.message);
     res.status(500).json({
       status: 'ERROR',
       message: 'Health check failed',
-      error: error.message
+      error: process.env.NODE_ENV === 'production'
+        ? 'Service temporarily unavailable'
+        : error.message
     });
   }
 });
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  console.error('Server error:', err.message);
+
+  // Don't expose internal error details in production
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // Handle specific error types
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({
+      error: 'Validation Error',
+      message: 'Please check your input data and try again.'
+    });
+  }
+
+  if (err.name === 'CastError') {
+    return res.status(400).json({
+      error: 'Invalid Data',
+      message: 'The provided data is not in the correct format.'
+    });
+  }
+
+  if (err.code === 11000) {
+    return res.status(409).json({
+      error: 'Duplicate Entry',
+      message: 'This item already exists.'
+    });
+  }
+
+  // Generic error response
   res.status(500).json({
-    error: 'Something went wrong!',
-    message: err.message
+    error: 'Server Error',
+    message: isProduction
+      ? 'Something went wrong. Please try again later.'
+      : err.message
   });
 });
 

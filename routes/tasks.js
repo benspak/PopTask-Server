@@ -2,6 +2,47 @@ const express = require('express');
 const Task = require('../models/Task');
 const router = express.Router();
 
+// Utility function to handle errors consistently
+const handleError = (error, res, operation = 'operation') => {
+  console.error(`Error ${operation}:`, error.message);
+
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // Handle specific error types
+  if (error.name === 'ValidationError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Validation Error',
+      message: 'Please check your input data and try again.'
+    });
+  }
+
+  if (error.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid Data',
+      message: 'The provided data is not in the correct format.'
+    });
+  }
+
+  if (error.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      error: 'Duplicate Entry',
+      message: 'This item already exists.'
+    });
+  }
+
+  // Generic error response
+  res.status(500).json({
+    success: false,
+    error: 'Server Error',
+    message: isProduction
+      ? 'Something went wrong. Please try again later.'
+      : error.message
+  });
+};
+
 // Get all tasks
 router.get('/', async (req, res) => {
   try {
@@ -39,11 +80,7 @@ router.get('/', async (req, res) => {
       count: tasks.length
     });
   } catch (error) {
-    console.error('Error fetching tasks:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'fetching tasks');
   }
 });
 
@@ -62,11 +99,7 @@ router.get('/:id', async (req, res) => {
       data: task
     });
   } catch (error) {
-    console.error('Error fetching task:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'fetching task');
   }
 });
 
@@ -99,11 +132,7 @@ router.post('/', async (req, res) => {
       message: 'Task created successfully'
     });
   } catch (error) {
-    console.error('Error creating task:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'creating task');
   }
 });
 
@@ -142,11 +171,7 @@ router.put('/:id', async (req, res) => {
       message: 'Task updated successfully'
     });
   } catch (error) {
-    console.error('Error updating task:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'updating task');
   }
 });
 
@@ -168,11 +193,7 @@ router.delete('/:id', async (req, res) => {
       message: 'Task deleted successfully'
     });
   } catch (error) {
-    console.error('Error deleting task:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'deleting task');
   }
 });
 
@@ -201,11 +222,7 @@ router.patch('/:id/toggle', async (req, res) => {
       message: 'Task completion toggled successfully'
     });
   } catch (error) {
-    console.error('Error toggling task completion:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    handleError(error, res, 'toggling task completion');
   }
 });
 
