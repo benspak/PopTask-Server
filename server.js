@@ -47,14 +47,13 @@ const connectDB = async () => {
 // Middleware
 app.use(helmet());
 
-const allowedOrigins = [
-  'https://poptask.me',
-  'http://localhost:5173',
-];
+// Allow configuration via env var, fallback to common defaults
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://poptask.me,https://www.poptask.me,http://localhost:5173,http://localhost:3000')
+  .split(',');
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps, curl, etc.)
+    console.log('CORS request from origin:', origin);
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
