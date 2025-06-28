@@ -250,6 +250,9 @@ router.post('/:id/share', async (req, res) => {
     // Generate new share token if not already shared
     if (!task.shareToken) {
       task.shareToken = generateShareToken();
+      task.shareCreatedAt = new Date();
+      // Set expiration to 1 year from now (optional)
+      task.shareExpiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     }
 
     task.sharePermission = permission;
@@ -287,11 +290,30 @@ router.get('/shared/:token', async (req, res) => {
       });
     }
 
+    // Check if share has expired
+    if (task.shareExpiresAt && new Date() > task.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
+      });
+    }
+
+    // Increment view count and update last viewed time
+    task.shareViewCount += 1;
+    task.lastViewedAt = new Date();
+    await task.save();
+
     res.json({
       success: true,
       data: {
         task,
-        sharePermission: task.sharePermission
+        sharePermission: task.sharePermission,
+        shareStats: {
+          viewCount: task.shareViewCount,
+          lastViewedAt: task.lastViewedAt,
+          shareCreatedAt: task.shareCreatedAt,
+          shareExpiresAt: task.shareExpiresAt
+        }
       }
     });
   } catch (error) {
@@ -311,6 +333,14 @@ router.put('/shared/:token', async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Shared task not found or no longer available'
+      });
+    }
+
+    // Check if share has expired
+    if (task.shareExpiresAt && new Date() > task.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
       });
     }
 
@@ -357,6 +387,10 @@ router.delete('/:id/share', async (req, res) => {
     task.shareToken = null;
     task.sharePermission = 'readonly';
     task.isShared = false;
+    task.shareViewCount = 0;
+    task.lastViewedAt = null;
+    task.shareCreatedAt = null;
+    task.shareExpiresAt = null;
 
     const updatedTask = await task.save();
 

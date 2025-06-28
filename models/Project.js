@@ -34,6 +34,23 @@ const projectSchema = new mongoose.Schema({
   isShared: {
     type: Boolean,
     default: false
+  },
+  // View tracking
+  shareViewCount: {
+    type: Number,
+    default: 0
+  },
+  lastViewedAt: {
+    type: Date,
+    default: null
+  },
+  shareCreatedAt: {
+    type: Date,
+    default: null
+  },
+  shareExpiresAt: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: true

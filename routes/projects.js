@@ -193,6 +193,9 @@ router.post('/:id/share', async (req, res) => {
     // Generate new share token if not already shared
     if (!project.shareToken) {
       project.shareToken = generateShareToken();
+      project.shareCreatedAt = new Date();
+      // Set expiration to 1 year from now (optional)
+      project.shareExpiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     }
 
     project.sharePermission = permission;
@@ -230,11 +233,30 @@ router.get('/shared/:token', async (req, res) => {
       });
     }
 
+    // Check if share has expired
+    if (project.shareExpiresAt && new Date() > project.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
+      });
+    }
+
+    // Increment view count and update last viewed time
+    project.shareViewCount += 1;
+    project.lastViewedAt = new Date();
+    await project.save();
+
     res.json({
       success: true,
       data: {
         project,
-        sharePermission: project.sharePermission
+        sharePermission: project.sharePermission,
+        shareStats: {
+          viewCount: project.shareViewCount,
+          lastViewedAt: project.lastViewedAt,
+          shareCreatedAt: project.shareCreatedAt,
+          shareExpiresAt: project.shareExpiresAt
+        }
       }
     });
   } catch (error) {
@@ -254,6 +276,14 @@ router.put('/shared/:token', async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Shared project not found or no longer available'
+      });
+    }
+
+    // Check if share has expired
+    if (project.shareExpiresAt && new Date() > project.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
       });
     }
 
@@ -297,6 +327,10 @@ router.delete('/:id/share', async (req, res) => {
     project.shareToken = null;
     project.sharePermission = 'readonly';
     project.isShared = false;
+    project.shareViewCount = 0;
+    project.lastViewedAt = null;
+    project.shareCreatedAt = null;
+    project.shareExpiresAt = null;
 
     const updatedProject = await project.save();
 

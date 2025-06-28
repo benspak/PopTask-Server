@@ -48,6 +48,23 @@ const taskSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // View tracking
+  shareViewCount: {
+    type: Number,
+    default: 0
+  },
+  lastViewedAt: {
+    type: Date,
+    default: null
+  },
+  shareCreatedAt: {
+    type: Date,
+    default: null
+  },
+  shareExpiresAt: {
+    type: Date,
+    default: null
+  },
   fileAttachments: [{
     filename: {
       type: String,
