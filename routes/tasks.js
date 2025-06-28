@@ -1,81 +1,45 @@
 const express = require('express');
-const { v4: uuidv4 } = require('uuid');
+const Task = require('../models/Task');
 const router = express.Router();
 
-// In-memory storage (replace with database in production)
-let tasks = [
-  {
-    id: '1',
-    title: 'Review analytics report',
-    description: 'Analyze weekly performance metrics, identify key trends, and prepare insights for the marketing team. Focus on conversion rates, user engagement, and ROI across all campaigns.',
-    dueDate: new Date().toISOString().split('T')[0],
-    project: 'marketing',
-    tags: ['analytics', 'reporting'],
-    completed: false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: '2',
-    title: 'Prepare presentation slides',
-    description: 'Create compelling presentation materials for the quarterly business review. Include data visualizations, key achievements, and strategic recommendations for stakeholders.',
-    dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    project: 'marketing',
-    tags: ['presentation', 'Q4'],
-    completed: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: '3',
-    title: 'Update campaign strategy',
-    description: 'Revise digital marketing campaign approach based on recent performance data. Optimize targeting parameters, adjust budget allocation, and refine messaging for better engagement.',
-    dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    project: 'marketing',
-    tags: ['campaign', 'strategy'],
-    completed: false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
-];
-
 // Get all tasks
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const { project, tag, completed, search } = req.query;
-    let filteredTasks = [...tasks];
+    let query = {};
 
     // Filter by project
     if (project) {
-      filteredTasks = filteredTasks.filter(task => task.project === project);
+      query.project = project;
     }
 
     // Filter by tag
     if (tag) {
-      filteredTasks = filteredTasks.filter(task => task.tags.includes(tag));
+      query.tags = tag;
     }
 
     // Filter by completion status
     if (completed !== undefined) {
-      const isCompleted = completed === 'true';
-      filteredTasks = filteredTasks.filter(task => task.completed === isCompleted);
+      query.completed = completed === 'true';
     }
 
     // Search in title and description
     if (search) {
-      const searchLower = search.toLowerCase();
-      filteredTasks = filteredTasks.filter(task =>
-        task.title.toLowerCase().includes(searchLower) ||
-        task.description.toLowerCase().includes(searchLower)
-      );
+      query.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
     }
+
+    const tasks = await Task.find(query).sort({ createdAt: -1 });
 
     res.json({
       success: true,
-      data: filteredTasks,
-      count: filteredTasks.length
+      data: tasks,
+      count: tasks.length
     });
   } catch (error) {
+    console.error('Error fetching tasks:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -84,9 +48,9 @@ router.get('/', (req, res) => {
 });
 
 // Get task by ID
-router.get('/:id', (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
-    const task = tasks.find(t => t.id === req.params.id);
+    const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({
         success: false,
@@ -98,6 +62,7 @@ router.get('/:id', (req, res) => {
       data: task
     });
   } catch (error) {
+    console.error('Error fetching task:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -106,7 +71,7 @@ router.get('/:id', (req, res) => {
 });
 
 // Create new task
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const { title, description, dueDate, project, tags, completed } = req.body;
 
@@ -117,26 +82,24 @@ router.post('/', (req, res) => {
       });
     }
 
-    const newTask = {
-      id: uuidv4(),
+    const newTask = new Task({
       title,
       description: description || '',
       dueDate: dueDate || new Date().toISOString().split('T')[0],
       project: project || 'general',
       tags: tags || [],
-      completed: completed || false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+      completed: completed || false
+    });
 
-    tasks.push(newTask);
+    const savedTask = await newTask.save();
 
     res.status(201).json({
       success: true,
-      data: newTask,
+      data: savedTask,
       message: 'Task created successfully'
     });
   } catch (error) {
+    console.error('Error creating task:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -145,35 +108,37 @@ router.post('/', (req, res) => {
 });
 
 // Update task
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
-    const taskIndex = tasks.findIndex(t => t.id === req.params.id);
-    if (taskIndex === -1) {
+    const { title, description, dueDate, project, tags, completed } = req.body;
+
+    const updatedTask = await Task.findByIdAndUpdate(
+      req.params.id,
+      {
+        title: title,
+        description: description,
+        dueDate: dueDate,
+        project: project,
+        tags: tags,
+        completed: completed
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedTask) {
       return res.status(404).json({
         success: false,
         error: 'Task not found'
       });
     }
 
-    const { title, description, dueDate, project, tags, completed } = req.body;
-
-    tasks[taskIndex] = {
-      ...tasks[taskIndex],
-      title: title || tasks[taskIndex].title,
-      description: description !== undefined ? description : tasks[taskIndex].description,
-      dueDate: dueDate || tasks[taskIndex].dueDate,
-      project: project || tasks[taskIndex].project,
-      tags: tags || tasks[taskIndex].tags,
-      completed: completed !== undefined ? completed : tasks[taskIndex].completed,
-      updatedAt: new Date().toISOString()
-    };
-
     res.json({
       success: true,
-      data: tasks[taskIndex],
+      data: updatedTask,
       message: 'Task updated successfully'
     });
   } catch (error) {
+    console.error('Error updating task:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -182,17 +147,16 @@ router.put('/:id', (req, res) => {
 });
 
 // Delete task
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
-    const taskIndex = tasks.findIndex(t => t.id === req.params.id);
-    if (taskIndex === -1) {
+    const deletedTask = await Task.findByIdAndDelete(req.params.id);
+
+    if (!deletedTask) {
       return res.status(404).json({
         success: false,
         error: 'Task not found'
       });
     }
-
-    const deletedTask = tasks.splice(taskIndex, 1)[0];
 
     res.json({
       success: true,
@@ -200,6 +164,7 @@ router.delete('/:id', (req, res) => {
       message: 'Task deleted successfully'
     });
   } catch (error) {
+    console.error('Error deleting task:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -208,25 +173,26 @@ router.delete('/:id', (req, res) => {
 });
 
 // Toggle task completion
-router.patch('/:id/toggle', (req, res) => {
+router.patch('/:id/toggle', async (req, res) => {
   try {
-    const taskIndex = tasks.findIndex(t => t.id === req.params.id);
-    if (taskIndex === -1) {
+    const task = await Task.findById(req.params.id);
+    if (!task) {
       return res.status(404).json({
         success: false,
         error: 'Task not found'
       });
     }
 
-    tasks[taskIndex].completed = !tasks[taskIndex].completed;
-    tasks[taskIndex].updatedAt = new Date().toISOString();
+    task.completed = !task.completed;
+    const updatedTask = await task.save();
 
     res.json({
       success: true,
-      data: tasks[taskIndex],
-      message: `Task ${tasks[taskIndex].completed ? 'completed' : 'uncompleted'} successfully`
+      data: updatedTask,
+      message: 'Task completion toggled successfully'
     });
   } catch (error) {
+    console.error('Error toggling task completion:', error);
     res.status(500).json({
       success: false,
       error: error.message

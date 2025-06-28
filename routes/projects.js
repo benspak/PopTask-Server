@@ -1,47 +1,18 @@
 const express = require('express');
+const Project = require('../models/Project');
 const router = express.Router();
 
-// In-memory storage for projects (replace with database in production)
-let projects = [
-  {
-    id: 'marketing',
-    name: 'Marketing',
-    description: 'Campaign management & analytics',
-    color: '#3182CE',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'techdev',
-    name: 'TechDev',
-    description: 'Development & technical tasks',
-    color: '#38A169',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'design',
-    name: 'Design',
-    description: 'UI/UX & creative work',
-    color: '#D69E2E',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'sales',
-    name: 'Sales',
-    description: 'Client relations & deals',
-    color: '#E53E3E',
-    createdAt: new Date().toISOString()
-  }
-];
-
 // Get all projects
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
+    const projects = await Project.find({ active: true }).sort({ name: 1 });
     res.json({
       success: true,
       data: projects,
       count: projects.length
     });
   } catch (error) {
+    console.error('Error fetching projects:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -50,9 +21,9 @@ router.get('/', (req, res) => {
 });
 
 // Get project by ID
-router.get('/:id', (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
-    const project = projects.find(p => p.id === req.params.id);
+    const project = await Project.findById(req.params.id);
     if (!project) {
       return res.status(404).json({
         success: false,
@@ -64,6 +35,7 @@ router.get('/:id', (req, res) => {
       data: project
     });
   } catch (error) {
+    console.error('Error fetching project:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -72,41 +44,41 @@ router.get('/:id', (req, res) => {
 });
 
 // Create new project
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   try {
-    const { id, name, description, color } = req.body;
+    const { name, description, color } = req.body;
 
-    if (!id || !name) {
+    if (!name) {
       return res.status(400).json({
         success: false,
-        error: 'Project ID and name are required'
+        error: 'Project name is required'
       });
     }
 
     // Check if project already exists
-    if (projects.find(p => p.id === id)) {
+    const existingProject = await Project.findOne({ name: name.toLowerCase() });
+    if (existingProject) {
       return res.status(400).json({
         success: false,
-        error: 'Project with this ID already exists'
+        error: 'Project with this name already exists'
       });
     }
 
-    const newProject = {
-      id,
-      name,
+    const newProject = new Project({
+      name: name.toLowerCase(),
       description: description || '',
-      color: color || '#3182CE',
-      createdAt: new Date().toISOString()
-    };
+      color: color || '#3182CE'
+    });
 
-    projects.push(newProject);
+    const savedProject = await newProject.save();
 
     res.status(201).json({
       success: true,
-      data: newProject,
+      data: savedProject,
       message: 'Project created successfully'
     });
   } catch (error) {
+    console.error('Error creating project:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -115,31 +87,34 @@ router.post('/', (req, res) => {
 });
 
 // Update project
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
-    const projectIndex = projects.findIndex(p => p.id === req.params.id);
-    if (projectIndex === -1) {
+    const { name, description, color } = req.body;
+
+    const updatedProject = await Project.findByIdAndUpdate(
+      req.params.id,
+      {
+        name: name,
+        description: description,
+        color: color
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedProject) {
       return res.status(404).json({
         success: false,
         error: 'Project not found'
       });
     }
 
-    const { name, description, color } = req.body;
-
-    projects[projectIndex] = {
-      ...projects[projectIndex],
-      name: name || projects[projectIndex].name,
-      description: description !== undefined ? description : projects[projectIndex].description,
-      color: color || projects[projectIndex].color
-    };
-
     res.json({
       success: true,
-      data: projects[projectIndex],
+      data: updatedProject,
       message: 'Project updated successfully'
     });
   } catch (error) {
+    console.error('Error updating project:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -148,17 +123,16 @@ router.put('/:id', (req, res) => {
 });
 
 // Delete project
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
-    const projectIndex = projects.findIndex(p => p.id === req.params.id);
-    if (projectIndex === -1) {
+    const deletedProject = await Project.findByIdAndDelete(req.params.id);
+
+    if (!deletedProject) {
       return res.status(404).json({
         success: false,
         error: 'Project not found'
       });
     }
-
-    const deletedProject = projects.splice(projectIndex, 1)[0];
 
     res.json({
       success: true,
@@ -166,6 +140,7 @@ router.delete('/:id', (req, res) => {
       message: 'Project deleted successfully'
     });
   } catch (error) {
+    console.error('Error deleting project:', error);
     res.status(500).json({
       success: false,
       error: error.message
