@@ -56,7 +56,13 @@ const projectSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  // Email-based access control
+  // Username-based access control (replacing email-based)
+  sharedUsernames: [{
+    type: String,
+    trim: true,
+    lowercase: true
+  }],
+  // Keep allowedEmails for backward compatibility during transition
   allowedEmails: [{
     type: String,
     trim: true,
@@ -68,10 +74,14 @@ const projectSchema = new mongoose.Schema({
 
 // Index for better query performance
 projectSchema.index({ userId: 1 });
-projectSchema.index({ name: 1 });
-projectSchema.index({ active: 1 });
+projectSchema.index({ 'sharedUsernames': 1 });
 projectSchema.index({ shareToken: 1 });
-// Compound index to ensure name uniqueness per user
-projectSchema.index({ userId: 1, name: 1 }, { unique: true });
+
+// Compound index for project name uniqueness within shared users
+projectSchema.index({
+  userId: 1,
+  name: 1,
+  sharedUsernames: 1
+});
 
 module.exports = mongoose.model('Project', projectSchema);

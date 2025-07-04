@@ -296,7 +296,51 @@ const optionalSharedAuth = async (req, res, next) => {
   }
 };
 
-// Middleware to check email-based access for shared content
+// Middleware to check username-based access for shared content
+const checkUsernameAccess = (resourceModel) => {
+  return async (req, res, next) => {
+    try {
+      const token = req.params.token;
+      const resource = await resourceModel.findOne({
+        shareToken: token,
+        isShared: true
+      });
+
+      if (!resource) {
+        return res.status(404).json({
+          success: false,
+          error: 'Shared content not found or no longer available'
+        });
+      }
+
+      // If user is authenticated, check if they have username-based access
+      if (req.user && resource.sharedUsernames && resource.sharedUsernames.length > 0) {
+        const userUsername = req.user.username.toLowerCase();
+        const hasUsernameAccess = resource.sharedUsernames.includes(userUsername);
+
+        if (hasUsernameAccess) {
+          // User has username-based access, allow editing
+          req.resource = resource;
+          req.hasUsernameAccess = true;
+          return next();
+        }
+      }
+
+      // Continue with normal flow (no username access or no user)
+      req.resource = resource;
+      req.hasUsernameAccess = false;
+      next();
+    } catch (error) {
+      console.error('Username access check error:', error);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to check username access'
+      });
+    }
+  };
+};
+
+// Middleware to check email-based access for shared content (for backward compatibility)
 const checkEmailAccess = (resourceModel) => {
   return async (req, res, next) => {
     try {
@@ -353,5 +397,6 @@ module.exports = {
   authRateLimit,
   requireSharedAuth,
   optionalSharedAuth,
-  checkEmailAccess
+  checkEmailAccess,
+  checkUsernameAccess
 };

@@ -1,13 +1,14 @@
 const express = require('express');
 const Project = require('../models/Project');
-const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeEmails } = require('../utils/shareUtils');
-const { authenticate, requireOwnership, requireSharedAuth, optionalSharedAuth, checkEmailAccess } = require('../middleware/auth');
+const User = require('../models/User');
+const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeUsernames } = require('../utils/shareUtils');
+const { authenticate, requireOwnership, requireSharedAuth, optionalSharedAuth, checkUsernameAccess } = require('../middleware/auth');
 const emailService = require('../services/emailService');
 const router = express.Router();
 
 // Shared routes (public access)
 // Get shared project by token
-router.get('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), async (req, res) => {
+router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), async (req, res) => {
   try {
     const project = req.resource;
 
@@ -44,9 +45,9 @@ router.get('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), asyn
       await project.save();
     }
 
-    // Check if current user has email-based access
-    const hasEmailAccess = req.hasEmailAccess || false;
-    const effectivePermission = hasEmailAccess ? 'editable' : project.sharePermission;
+    // Check if current user has username-based access
+    const hasUsernameAccess = req.hasUsernameAccess || false;
+    const effectivePermission = hasUsernameAccess ? 'editable' : project.sharePermission;
 
     res.json({
       success: true,
@@ -61,7 +62,7 @@ router.get('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), asyn
           totalTimeTracked
         },
         sharePermission: effectivePermission,
-        hasEmailAccess,
+        hasUsernameAccess,
         shareStats: {
           viewCount: project.shareViewCount,
           lastViewedAt: project.lastViewedAt,
@@ -76,7 +77,7 @@ router.get('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), asyn
 });
 
 // Update shared project (if editable)
-router.put('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), async (req, res) => {
+router.put('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), async (req, res) => {
   try {
     const project = req.resource;
 
@@ -88,8 +89,8 @@ router.put('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), asyn
       });
     }
 
-    // Check if user can edit (either has email access or project is editable)
-    const canEdit = req.hasEmailAccess || project.sharePermission === 'editable';
+    // Check if user can edit (either has username access or project is editable)
+    const canEdit = req.hasUsernameAccess || project.sharePermission === 'editable';
 
     if (!canEdit) {
       return res.status(403).json({
@@ -128,47 +129,6 @@ router.put('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), asyn
 // Apply authentication middleware to all other routes
 router.use(authenticate);
 
-// Utility function to handle errors consistently
-const handleError = (error, res, operation = 'operation') => {
-  console.error(`Error ${operation}:`, error.message);
-
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  // Handle specific error types
-  if (error.name === 'ValidationError') {
-    return res.status(400).json({
-      success: false,
-      error: 'Validation Error',
-      message: 'Please check your input data and try again.'
-    });
-  }
-
-  if (error.name === 'CastError') {
-    return res.status(400).json({
-      success: false,
-      error: 'Invalid Data',
-      message: 'The provided data is not in the correct format.'
-    });
-  }
-
-  if (error.code === 11000) {
-    return res.status(409).json({
-      success: false,
-      error: 'Duplicate Entry',
-      message: 'This item already exists.'
-    });
-  }
-
-  // Generic error response
-  res.status(500).json({
-    success: false,
-    error: 'Server Error',
-    message: isProduction
-      ? 'Something went wrong. Please try again later.'
-      : error.message
-  });
-};
-
 // Get all projects
 router.get('/', async (req, res) => {
   try {
@@ -180,6 +140,34 @@ router.get('/', async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'fetching projects');
+  }
+});
+
+// Get project limits information
+router.get('/limits', authenticate, async (req, res) => {
+  try {
+    const userType = req.user.userType || 'basic';
+    const projectLimits = {
+      basic: 3,
+      pro: Infinity,
+      admin: Infinity
+    };
+
+    const limit = projectLimits[userType];
+    const projectCount = await Project.countDocuments({ userId: req.user._id, active: true });
+
+    res.json({
+      success: true,
+      data: {
+        current: projectCount,
+        limit: limit,
+        unlimited: limit === Infinity,
+        userType: userType,
+        remaining: limit === Infinity ? null : Math.max(0, limit - projectCount)
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching project limits');
   }
 });
 
@@ -207,8 +195,26 @@ router.post('/', async (req, res) => {
       });
     }
 
-    // Check if project already exists for this user
-    const existingProject = await Project.findOne({ userId: req.user._id, name: name });
+    // Check project limits for basic users
+    const userType = req.user.userType || 'basic';
+    if (userType === 'basic') {
+      const projectCount = await Project.countDocuments({ userId: req.user._id, active: true });
+      if (projectCount >= 3) {
+        return res.status(403).json({
+          success: false,
+          error: 'Project limit reached',
+          message: 'Basic users can only create up to 3 projects. Upgrade to Pro for unlimited projects.'
+        });
+      }
+    }
+
+    // Check if project already exists for this user (only check within user's own projects)
+    const existingProject = await Project.findOne({
+      userId: req.user._id,
+      name: name,
+      active: true
+    });
+
     if (existingProject) {
       return res.status(400).json({
         success: false,
@@ -241,6 +247,35 @@ router.put('/:id', requireOwnership(Project), async (req, res) => {
     const { name, description, color } = req.body;
 
     const project = req.resource;
+
+    // If name is being updated, check for uniqueness within shared users
+    if (name !== undefined && name !== project.name) {
+      // Get all users who have access to this project (owner + shared users)
+      const allSharedUsers = [req.user.username.toLowerCase()];
+      if (project.sharedUsernames && project.sharedUsernames.length > 0) {
+        allSharedUsers.push(...project.sharedUsernames);
+      }
+
+      // Check if any of the shared users already have a project with this name
+      const existingProject = await Project.findOne({
+        $or: [
+          { userId: req.user._id, name: name, active: true, _id: { $ne: project._id } },
+          {
+            sharedUsernames: { $in: allSharedUsers },
+            name: name,
+            active: true,
+            _id: { $ne: project._id }
+          }
+        ]
+      });
+
+      if (existingProject) {
+        return res.status(400).json({
+          success: false,
+          error: 'Project with this name already exists among shared users'
+        });
+      }
+    }
 
     // Update only the fields that are provided
     if (name !== undefined) project.name = name;
@@ -277,13 +312,33 @@ router.delete('/:id', requireOwnership(Project), async (req, res) => {
 // Create share link for project
 router.post('/:id/share', requireOwnership(Project), async (req, res) => {
   try {
-    const { allowedEmails = [] } = req.body;
+    const { sharedUsernames = [] } = req.body;
 
-    // Validate and normalize email addresses
-    const normalizedEmails = validateAndNormalizeEmails(allowedEmails);
+    // Validate and normalize usernames
+    const normalizedUsernames = validateAndNormalizeUsernames(sharedUsernames);
+
+    // Verify that all usernames exist
+    if (normalizedUsernames.length > 0) {
+      const existingUsers = await User.find({
+        username: { $in: normalizedUsernames.map(u => new RegExp(`^${u}$`, 'i')) }
+      });
+
+      const foundUsernames = existingUsers.map(user => user.username.toLowerCase());
+      const notFoundUsernames = normalizedUsernames.filter(username =>
+        !foundUsernames.includes(username)
+      );
+
+      if (notFoundUsernames.length > 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Some usernames not found',
+          message: `The following usernames do not exist: ${notFoundUsernames.join(', ')}`
+        });
+      }
+    }
 
     const project = req.resource;
-    const previousEmails = Array.isArray(project.allowedEmails) ? project.allowedEmails : [];
+    const previousUsernames = Array.isArray(project.sharedUsernames) ? project.sharedUsernames : [];
 
     // Generate new share token if not already shared
     if (!project.shareToken) {
@@ -293,21 +348,21 @@ router.post('/:id/share', requireOwnership(Project), async (req, res) => {
       project.shareExpiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     }
 
-    // Always set to readonly - only email-based access allows editing
+    // Always set to readonly - only username-based access allows editing
     project.sharePermission = 'readonly';
     project.isShared = true;
-    project.allowedEmails = normalizedEmails;
+    project.sharedUsernames = normalizedUsernames;
 
     const updatedProject = await project.save();
     const shareUrl = generateShareUrl('project', project.shareToken);
 
-    // Send notification to newly added emails (async, non-blocking)
-    const newEmails = normalizedEmails.filter(email => !previousEmails.includes(email));
-    if (newEmails.length > 0) {
+    // Send notification to newly added usernames (async, non-blocking)
+    const newUsernames = normalizedUsernames.filter(username => !previousUsernames.includes(username));
+    if (newUsernames.length > 0) {
       const inviter = req.user.firstName ? `${req.user.firstName} ${req.user.lastName || ''}`.trim() : req.user.email;
-      newEmails.forEach(email => {
+      newUsernames.forEach(username => {
         emailService.sendSharedAccessEmail(
-          email,
+          username,
           'project',
           project.name,
           inviter,
@@ -322,7 +377,7 @@ router.post('/:id/share', requireOwnership(Project), async (req, res) => {
         project: updatedProject,
         shareUrl,
         shareToken: project.shareToken,
-        allowedEmails: normalizedEmails
+        sharedUsernames: normalizedUsernames
       },
       message: 'Share link created successfully'
     });
@@ -343,6 +398,7 @@ router.delete('/:id/share', requireOwnership(Project), async (req, res) => {
     project.lastViewedAt = null;
     project.shareCreatedAt = null;
     project.shareExpiresAt = null;
+    project.sharedUsernames = [];
 
     const updatedProject = await project.save();
 
@@ -355,5 +411,15 @@ router.delete('/:id/share', requireOwnership(Project), async (req, res) => {
     handleError(error, res, 'disabling sharing');
   }
 });
+
+// Error handling middleware
+const handleError = (error, res, operation = 'operation') => {
+  console.error(`Error ${operation}:`, error);
+  res.status(500).json({
+    success: false,
+    error: 'Internal server error',
+    message: `Failed to ${operation}`
+  });
+};
 
 module.exports = router;

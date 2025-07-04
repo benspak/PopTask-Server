@@ -2,31 +2,40 @@ const crypto = require('crypto');
 
 /**
  * Generate a unique share token
- * @returns {string} A unique 32-character token
+ * @returns {string} A unique share token
  */
 function generateShareToken() {
   return crypto.randomBytes(16).toString('hex');
 }
 
 /**
- * Generate a share URL for a task or project
- * @param {string} type - 'task' or 'project'
- * @param {string} shareToken - The share token
- * @param {string} baseUrl - The base URL of the application
+ * Generate a share URL
+ * @param {string} type - The type of resource ('task' or 'project')
+ * @param {string} token - The share token
  * @returns {string} The complete share URL
  */
-function generateShareUrl(type, shareToken, baseUrl = '') {
-  const base = baseUrl || process.env.FRONTEND_URL || 'http://localhost:5173';
-  return `${base}/shared/${type}/${shareToken}`;
+function generateShareUrl(type, token) {
+  const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  return `${baseUrl}/shared/${type}/${token}`;
 }
 
 /**
- * Validate share permission
+ * Check if a share permission is valid
  * @param {string} permission - The permission to validate
  * @returns {boolean} True if valid, false otherwise
  */
 function isValidSharePermission(permission) {
   return ['readonly', 'editable'].includes(permission);
+}
+
+/**
+ * Validate username format
+ * @param {string} username - The username to validate
+ * @returns {boolean} True if valid username format, false otherwise
+ */
+function isValidUsername(username) {
+  const usernameRegex = /^[a-zA-Z0-9_-]{3,30}$/;
+  return usernameRegex.test(username);
 }
 
 /**
@@ -37,6 +46,22 @@ function isValidSharePermission(permission) {
 function isValidEmail(email) {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
+}
+
+/**
+ * Validate and normalize usernames
+ * @param {string[]} usernames - Array of usernames
+ * @returns {string[]} Array of valid, normalized usernames
+ */
+function validateAndNormalizeUsernames(usernames) {
+  if (!Array.isArray(usernames)) {
+    return [];
+  }
+
+  return usernames
+    .filter(username => username && typeof username === 'string')
+    .map(username => username.trim().toLowerCase())
+    .filter(username => isValidUsername(username));
 }
 
 /**
@@ -59,6 +84,8 @@ module.exports = {
   generateShareToken,
   generateShareUrl,
   isValidSharePermission,
+  isValidUsername,
   isValidEmail,
+  validateAndNormalizeUsernames,
   validateAndNormalizeEmails
 };

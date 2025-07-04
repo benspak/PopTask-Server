@@ -219,8 +219,83 @@ const sendSharedAccessEmail = async (recipientEmail, resourceType, resourceName,
   return await sendEmail(recipientEmail, emailContent.subject, emailContent.html, emailContent.text);
 };
 
+// Feedback email template
+const createFeedbackEmail = (feedbackData) => {
+  const { subject, body, userAgent, ipAddress, timestamp } = feedbackData;
+
+  return {
+    subject: `PopTask Feedback: ${subject}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>PopTask Feedback</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #3182ce; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .feedback-box { background: white; padding: 20px; margin: 20px 0; border-left: 4px solid #3182ce; }
+          .meta-info { background: #e2e8f0; padding: 15px; margin: 20px 0; border-radius: 6px; font-size: 14px; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>PopTask Feedback</h1>
+          </div>
+          <div class="content">
+            <h2>New Feedback Received</h2>
+
+            <div class="feedback-box">
+              <h3>Subject: ${subject}</h3>
+              <p style="white-space: pre-wrap;">${body}</p>
+            </div>
+
+            <div class="meta-info">
+              <p><strong>Submitted:</strong> ${new Date(timestamp).toLocaleString()}</p>
+              <p><strong>IP Address:</strong> ${ipAddress}</p>
+              <p><strong>User Agent:</strong> ${userAgent}</p>
+            </div>
+          </div>
+          <div class="footer">
+            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>This feedback was submitted via the PopTask application.</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      PopTask Feedback
+
+      Subject: ${subject}
+
+      Message:
+      ${body}
+
+      Submitted: ${new Date(timestamp).toLocaleString()}
+      IP Address: ${ipAddress}
+      User Agent: ${userAgent}
+
+      © 2024 PopTask. All rights reserved.
+    `
+  };
+};
+
+// Send feedback email
+const sendFeedbackEmail = async (feedbackData) => {
+  const emailContent = createFeedbackEmail(feedbackData);
+  const recipientEmail = 'benvspak@gmail.com';
+  return await sendEmail(recipientEmail, emailContent.subject, emailContent.html, emailContent.text);
+};
+
 module.exports = {
   sendVerificationEmail,
   sendPasswordResetEmail,
-  sendSharedAccessEmail
+  sendSharedAccessEmail,
+  sendFeedbackEmail
 };

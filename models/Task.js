@@ -70,7 +70,13 @@ const taskSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  // Email-based access control
+  // Username-based access control (replacing email-based)
+  sharedUsernames: [{
+    type: String,
+    trim: true,
+    lowercase: true
+  }],
+  // Keep allowedEmails for backward compatibility during transition
   allowedEmails: [{
     type: String,
     trim: true,
@@ -106,14 +112,18 @@ const taskSchema = new mongoose.Schema({
       default: Date.now
     }
   }],
-  // Time tracking
+  // Time tracking fields
   timeTracking: {
-    isActive: {
+    isRunning: {
       type: Boolean,
       default: false
     },
+    startTime: {
+      type: Date,
+      default: null
+    },
     totalTime: {
-      type: Number, // Total time in seconds
+      type: Number,
       default: 0
     },
     sessions: [{
@@ -126,29 +136,25 @@ const taskSchema = new mongoose.Schema({
         default: null
       },
       duration: {
-        type: Number, // Duration in seconds
+        type: Number,
         default: 0
-      },
-      notes: {
-        type: String,
-        default: ''
       }
-    }],
-    estimatedTime: {
-      type: Number, // Estimated time in minutes
-      default: null
-    }
+    }]
+  },
+  estimatedTime: {
+    type: Number,
+    default: 0
   }
 }, {
   timestamps: true
 });
 
-// Index for better query performance
+// Indexes for better query performance
 taskSchema.index({ userId: 1 });
-taskSchema.index({ title: 1 });
 taskSchema.index({ project: 1 });
 taskSchema.index({ completed: 1 });
 taskSchema.index({ dueDate: 1 });
+taskSchema.index({ 'sharedUsernames': 1 });
 taskSchema.index({ shareToken: 1 });
 
 module.exports = mongoose.model('Task', taskSchema);
