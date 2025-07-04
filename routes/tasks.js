@@ -1,10 +1,108 @@
 const express = require('express');
 const Task = require('../models/Task');
-const { generateShareToken, generateShareUrl, isValidSharePermission } = require('../utils/shareUtils');
+const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeEmails } = require('../utils/shareUtils');
 const router = express.Router();
-const { authenticate, requireOwnership } = require('../middleware/auth');
+const { authenticate, requireOwnership, requireSharedAuth, optionalSharedAuth, checkEmailAccess } = require('../middleware/auth');
+const emailService = require('../services/emailService');
 
-// Apply authentication middleware to all routes
+// Shared routes (public access)
+// Get shared task by token
+router.get('/shared/:token', optionalSharedAuth, checkEmailAccess(Task), async (req, res) => {
+  try {
+    const task = req.resource;
+
+    // Check if share has expired
+    if (task.shareExpiresAt && new Date() > task.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
+      });
+    }
+
+    // Only increment view count and update last viewed time if user is authenticated
+    if (req.user) {
+      task.shareViewCount += 1;
+      task.lastViewedAt = new Date();
+      await task.save();
+    }
+
+    // Check if current user has email-based access
+    const hasEmailAccess = req.hasEmailAccess || false;
+    const effectivePermission = hasEmailAccess ? 'editable' : task.sharePermission;
+
+    res.json({
+      success: true,
+      data: {
+        task,
+        sharePermission: effectivePermission,
+        hasEmailAccess,
+        shareStats: {
+          viewCount: task.shareViewCount,
+          lastViewedAt: task.lastViewedAt,
+          shareCreatedAt: task.shareCreatedAt,
+          shareExpiresAt: task.shareExpiresAt
+        }
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching shared task');
+  }
+});
+
+// Update shared task (if editable)
+router.put('/shared/:token', optionalSharedAuth, checkEmailAccess(Task), async (req, res) => {
+  try {
+    const task = req.resource;
+
+    // Check if share has expired
+    if (task.shareExpiresAt && new Date() > task.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
+      });
+    }
+
+    // Check if user can edit (either has email access or task is editable)
+    const canEdit = req.hasEmailAccess || task.sharePermission === 'editable';
+
+    if (!canEdit) {
+      return res.status(403).json({
+        success: false,
+        error: 'This shared task is read-only'
+      });
+    }
+
+    // Require authentication for editing
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required to edit shared content'
+      });
+    }
+
+    const { title, description, dueDate, project, tags, completed } = req.body;
+
+    // Update only the fields that are provided
+    if (title !== undefined) task.title = title;
+    if (description !== undefined) task.description = description;
+    if (dueDate !== undefined) task.dueDate = dueDate;
+    if (project !== undefined) task.project = project;
+    if (tags !== undefined) task.tags = tags;
+    if (completed !== undefined) task.completed = completed;
+
+    const updatedTask = await task.save();
+
+    res.json({
+      success: true,
+      data: updatedTask,
+      message: 'Shared task updated successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'updating shared task');
+  }
+});
+
+// Apply authentication middleware to all other routes
 router.use(authenticate);
 
 // Utility function to handle errors consistently
@@ -209,16 +307,13 @@ router.patch('/:id/toggle', requireOwnership(Task), async (req, res) => {
 // Create share link for task
 router.post('/:id/share', requireOwnership(Task), async (req, res) => {
   try {
-    const { permission = 'readonly' } = req.body;
+    const { allowedEmails = [] } = req.body;
 
-    if (!isValidSharePermission(permission)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid permission. Must be "readonly" or "editable"'
-      });
-    }
+    // Validate and normalize email addresses
+    const normalizedEmails = validateAndNormalizeEmails(allowedEmails);
 
     const task = req.resource;
+    const previousEmails = Array.isArray(task.allowedEmails) ? task.allowedEmails : [];
 
     // Generate new share token if not already shared
     if (!task.shareToken) {
@@ -228,121 +323,41 @@ router.post('/:id/share', requireOwnership(Task), async (req, res) => {
       task.shareExpiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     }
 
-    task.sharePermission = permission;
+    // Always set to readonly - only email-based access allows editing
+    task.sharePermission = 'readonly';
     task.isShared = true;
+    task.allowedEmails = normalizedEmails;
 
     const updatedTask = await task.save();
     const shareUrl = generateShareUrl('task', task.shareToken);
+
+    // Send notification to newly added emails (async, non-blocking)
+    const newEmails = normalizedEmails.filter(email => !previousEmails.includes(email));
+    if (newEmails.length > 0) {
+      const inviter = req.user.firstName ? `${req.user.firstName} ${req.user.lastName || ''}`.trim() : req.user.email;
+      newEmails.forEach(email => {
+        emailService.sendSharedAccessEmail(
+          email,
+          'task',
+          task.title,
+          inviter,
+          shareUrl
+        ).catch(err => console.error('Failed to send shared access email:', err));
+      });
+    }
 
     res.json({
       success: true,
       data: {
         task: updatedTask,
         shareUrl,
-        shareToken: task.shareToken
+        shareToken: task.shareToken,
+        allowedEmails: normalizedEmails
       },
       message: 'Share link created successfully'
     });
   } catch (error) {
     handleError(error, res, 'creating share link');
-  }
-});
-
-// Get shared task by token
-router.get('/shared/:token', async (req, res) => {
-  try {
-    const task = await Task.findOne({
-      shareToken: req.params.token,
-      isShared: true
-    });
-
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Shared task not found or no longer available'
-      });
-    }
-
-    // Check if share has expired
-    if (task.shareExpiresAt && new Date() > task.shareExpiresAt) {
-      return res.status(410).json({
-        success: false,
-        error: 'This share link has expired'
-      });
-    }
-
-    // Increment view count and update last viewed time
-    task.shareViewCount += 1;
-    task.lastViewedAt = new Date();
-    await task.save();
-
-    res.json({
-      success: true,
-      data: {
-        task,
-        sharePermission: task.sharePermission,
-        shareStats: {
-          viewCount: task.shareViewCount,
-          lastViewedAt: task.lastViewedAt,
-          shareCreatedAt: task.shareCreatedAt,
-          shareExpiresAt: task.shareExpiresAt
-        }
-      }
-    });
-  } catch (error) {
-    handleError(error, res, 'fetching shared task');
-  }
-});
-
-// Update shared task (if editable)
-router.put('/shared/:token', async (req, res) => {
-  try {
-    const task = await Task.findOne({
-      shareToken: req.params.token,
-      isShared: true
-    });
-
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Shared task not found or no longer available'
-      });
-    }
-
-    // Check if share has expired
-    if (task.shareExpiresAt && new Date() > task.shareExpiresAt) {
-      return res.status(410).json({
-        success: false,
-        error: 'This share link has expired'
-      });
-    }
-
-    if (task.sharePermission !== 'editable') {
-      return res.status(403).json({
-        success: false,
-        error: 'This shared task is read-only'
-      });
-    }
-
-    const { title, description, dueDate, project, tags, completed } = req.body;
-
-    // Update only the fields that are provided
-    if (title !== undefined) task.title = title;
-    if (description !== undefined) task.description = description;
-    if (dueDate !== undefined) task.dueDate = dueDate;
-    if (project !== undefined) task.project = project;
-    if (tags !== undefined) task.tags = tags;
-    if (completed !== undefined) task.completed = completed;
-
-    const updatedTask = await task.save();
-
-    res.json({
-      success: true,
-      data: updatedTask,
-      message: 'Shared task updated successfully'
-    });
-  } catch (error) {
-    handleError(error, res, 'updating shared task');
   }
 });
 
@@ -370,5 +385,214 @@ router.delete('/:id/share', requireOwnership(Task), async (req, res) => {
     handleError(error, res, 'disabling sharing');
   }
 });
+
+// Get task limits information
+router.get('/limits', async (req, res) => {
+  try {
+    const userType = req.user.userType || 'basic';
+    const taskLimits = {
+      basic: 10,
+      pro: Infinity,
+      admin: Infinity
+    };
+
+    const limit = taskLimits[userType];
+    const taskCount = await Task.countDocuments({ userId: req.user._id });
+
+    res.json({
+      success: true,
+      data: {
+        current: taskCount,
+        limit: limit,
+        unlimited: limit === Infinity,
+        userType: userType,
+        remaining: limit === Infinity ? null : Math.max(0, limit - taskCount)
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching task limits');
+  }
+});
+
+// Start time tracking for a task
+router.post('/:id/start-timer', requireOwnership(Task), async (req, res) => {
+  try {
+    const task = req.resource;
+
+    // Check if timer is already running
+    if (task.timeTracking?.isActive) {
+      return res.status(400).json({
+        success: false,
+        error: 'Timer already running',
+        message: 'This task already has an active timer'
+      });
+    }
+
+    // Initialize timeTracking if it doesn't exist
+    if (!task.timeTracking) {
+      task.timeTracking = {
+        isActive: false,
+        totalTime: 0,
+        sessions: []
+      };
+    }
+
+    // Start new session
+    const newSession = {
+      startTime: new Date(),
+      endTime: null,
+      duration: 0,
+      notes: ''
+    };
+
+    task.timeTracking.sessions.push(newSession);
+    task.timeTracking.isActive = true;
+
+    const updatedTask = await task.save();
+
+    res.json({
+      success: true,
+      data: updatedTask,
+      message: 'Timer started successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'starting timer');
+  }
+});
+
+// Stop time tracking for a task
+router.post('/:id/stop-timer', requireOwnership(Task), async (req, res) => {
+  try {
+    const task = req.resource;
+
+    if (!task.timeTracking?.isActive) {
+      return res.status(400).json({
+        success: false,
+        error: 'No active timer',
+        message: 'No timer is currently running for this task'
+      });
+    }
+
+    // Find the active session
+    const activeSession = task.timeTracking.sessions.find(session => !session.endTime);
+    if (!activeSession) {
+      return res.status(400).json({
+        success: false,
+        error: 'No active session found'
+      });
+    }
+
+    // Calculate duration
+    const endTime = new Date();
+    const duration = Math.floor((endTime - activeSession.startTime) / 1000); // Duration in seconds
+
+    // Update session
+    activeSession.endTime = endTime;
+    activeSession.duration = duration;
+
+    // Update total time
+    task.timeTracking.totalTime += duration;
+    task.timeTracking.isActive = false;
+
+    const updatedTask = await task.save();
+
+    res.json({
+      success: true,
+      data: updatedTask,
+      message: 'Timer stopped successfully',
+      sessionDuration: duration
+    });
+  } catch (error) {
+    handleError(error, res, 'stopping timer');
+  }
+});
+
+// Get time tracking summary
+router.get('/:id/time-summary', requireOwnership(Task), async (req, res) => {
+  try {
+    const task = req.resource;
+
+    if (!task.timeTracking) {
+      return res.json({
+        success: true,
+        data: {
+          totalTime: 0,
+          sessionCount: 0,
+          isActive: false,
+          estimatedTime: null
+        }
+      });
+    }
+
+    const totalTime = task.timeTracking.totalTime;
+    const sessionCount = task.timeTracking.sessions.length;
+    const isActive = task.timeTracking.isActive;
+    const estimatedTime = task.timeTracking.estimatedTime;
+
+    res.json({
+      success: true,
+      data: {
+        totalTime,
+        sessionCount,
+        isActive,
+        estimatedTime,
+        formattedTotalTime: formatTime(totalTime)
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching time summary');
+  }
+});
+
+// Update estimated time
+router.put('/:id/estimated-time', requireOwnership(Task), async (req, res) => {
+  try {
+    const { estimatedTime } = req.body; // in minutes
+
+    if (estimatedTime !== undefined && estimatedTime < 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid estimated time',
+        message: 'Estimated time must be a positive number'
+      });
+    }
+
+    const task = req.resource;
+
+    if (!task.timeTracking) {
+      task.timeTracking = {
+        isActive: false,
+        totalTime: 0,
+        sessions: []
+      };
+    }
+
+    task.timeTracking.estimatedTime = estimatedTime;
+    const updatedTask = await task.save();
+
+    res.json({
+      success: true,
+      data: updatedTask,
+      message: 'Estimated time updated successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'updating estimated time');
+  }
+});
+
+// Utility function to format time
+const formatTime = (seconds) => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m ${remainingSeconds}s`;
+  } else if (minutes > 0) {
+    return `${minutes}m ${remainingSeconds}s`;
+  } else {
+    return `${remainingSeconds}s`;
+  }
+};
 
 module.exports = router;

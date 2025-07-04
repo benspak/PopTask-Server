@@ -70,6 +70,12 @@ const taskSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  // Email-based access control
+  allowedEmails: [{
+    type: String,
+    trim: true,
+    lowercase: true
+  }],
   fileAttachments: [{
     filename: {
       type: String,
@@ -99,7 +105,40 @@ const taskSchema = new mongoose.Schema({
       type: Date,
       default: Date.now
     }
-  }]
+  }],
+  // Time tracking
+  timeTracking: {
+    isActive: {
+      type: Boolean,
+      default: false
+    },
+    totalTime: {
+      type: Number, // Total time in seconds
+      default: 0
+    },
+    sessions: [{
+      startTime: {
+        type: Date,
+        required: true
+      },
+      endTime: {
+        type: Date,
+        default: null
+      },
+      duration: {
+        type: Number, // Duration in seconds
+        default: 0
+      },
+      notes: {
+        type: String,
+        default: ''
+      }
+    }],
+    estimatedTime: {
+      type: Number, // Estimated time in minutes
+      default: null
+    }
+  }
 }, {
   timestamps: true
 });

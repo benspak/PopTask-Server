@@ -214,6 +214,132 @@ const authRateLimit = {
   }
 };
 
+// Middleware to require authentication for shared content
+const requireSharedAuth = async (req, res, next) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required to access shared content. Please create an account and verify your email.'
+      });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.userId);
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: 'User not found. Please create an account and verify your email.'
+      });
+    }
+
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        success: false,
+        error: 'Email verification required to access shared content. Please verify your email address.'
+      });
+    }
+
+    req.user = user;
+    next();
+  } catch (error) {
+    if (error.name === 'JsonWebTokenError') {
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid authentication token. Please create an account and verify your email.'
+      });
+    }
+
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication token expired. Please log in again.'
+      });
+    }
+
+    console.error('Shared auth middleware error:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Authentication error. Please try again.'
+    });
+  }
+};
+
+// Middleware for optional authentication on shared content (allows public read access)
+const optionalSharedAuth = async (req, res, next) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+
+    if (!token) {
+      // Allow access without authentication for read operations
+      req.user = null;
+      return next();
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.userId);
+
+    if (user && user.emailVerified) {
+      req.user = user;
+    } else {
+      req.user = null;
+    }
+
+    next();
+  } catch (error) {
+    // Continue without authentication for read operations
+    req.user = null;
+    next();
+  }
+};
+
+// Middleware to check email-based access for shared content
+const checkEmailAccess = (resourceModel) => {
+  return async (req, res, next) => {
+    try {
+      const token = req.params.token;
+      const resource = await resourceModel.findOne({
+        shareToken: token,
+        isShared: true
+      });
+
+      if (!resource) {
+        return res.status(404).json({
+          success: false,
+          error: 'Shared content not found or no longer available'
+        });
+      }
+
+      // If user is authenticated, check if they have email-based access
+      if (req.user && resource.allowedEmails && resource.allowedEmails.length > 0) {
+        const userEmail = req.user.email.toLowerCase();
+        const hasEmailAccess = resource.allowedEmails.includes(userEmail);
+
+        if (hasEmailAccess) {
+          // User has email-based access, allow editing
+          req.resource = resource;
+          req.hasEmailAccess = true;
+          return next();
+        }
+      }
+
+      // Continue with normal flow (no email access or no user)
+      req.resource = resource;
+      req.hasEmailAccess = false;
+      next();
+    } catch (error) {
+      console.error('Email access check error:', error);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to check email access'
+      });
+    }
+  };
+};
+
 module.exports = {
   generateToken,
   generateRefreshToken,
@@ -224,5 +350,8 @@ module.exports = {
   requireAdmin,
   requireProOrAdmin,
   requireOwnership,
-  authRateLimit
+  authRateLimit,
+  requireSharedAuth,
+  optionalSharedAuth,
+  checkEmailAccess
 };

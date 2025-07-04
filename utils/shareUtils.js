@@ -29,8 +29,36 @@ function isValidSharePermission(permission) {
   return ['readonly', 'editable'].includes(permission);
 }
 
+/**
+ * Validate email format
+ * @param {string} email - The email to validate
+ * @returns {boolean} True if valid email format, false otherwise
+ */
+function isValidEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
+/**
+ * Validate and normalize email addresses
+ * @param {string[]} emails - Array of email addresses
+ * @returns {string[]} Array of valid, normalized email addresses
+ */
+function validateAndNormalizeEmails(emails) {
+  if (!Array.isArray(emails)) {
+    return [];
+  }
+
+  return emails
+    .filter(email => email && typeof email === 'string')
+    .map(email => email.trim().toLowerCase())
+    .filter(email => isValidEmail(email));
+}
+
 module.exports = {
   generateShareToken,
   generateShareUrl,
-  isValidSharePermission
+  isValidSharePermission,
+  isValidEmail,
+  validateAndNormalizeEmails
 };

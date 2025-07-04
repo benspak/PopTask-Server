@@ -131,6 +131,54 @@ const createPasswordResetEmail = (user, resetUrl) => {
   };
 };
 
+// Shared access granted template
+const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inviter, shareUrl) => {
+  return {
+    subject: `You've been given access to a ${resourceType} on PopTask!`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>PopTask Shared Access</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #3182ce; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #3182ce; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>PopTask Shared Access</h1>
+          </div>
+          <div class="content">
+            <h2>Hello!</h2>
+            <p><strong>${inviter}</strong> has given you editing access to the following ${resourceType} on PopTask:</p>
+            <p style="font-size: 18px; font-weight: bold;">${resourceName}</p>
+            <a href="${shareUrl}" class="button">View ${resourceType.charAt(0).toUpperCase() + resourceType.slice(1)}</a>
+            <p>If the button doesn't work, copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; color: #666;">${shareUrl}</p>
+            <p>If you don't have a PopTask account, you can register for free to access and edit this ${resourceType}.</p>
+          </div>
+          <div class="footer">
+            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>This email was sent to ${recipientEmail}</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      PopTask Shared Access\n\n${inviter} has given you editing access to the following ${resourceType} on PopTask:\n\n${resourceName}\n\nView it here: ${shareUrl}\n\nIf you don't have a PopTask account, you can register for free to access and edit this ${resourceType}.\n\n© 2024 PopTask. All rights reserved.\nThis email was sent to ${recipientEmail}
+    `
+  };
+};
+
 // Send email function using Resend
 const sendEmail = async (to, subject, html, text) => {
   try {
@@ -166,7 +214,13 @@ const sendPasswordResetEmail = async (user, resetUrl) => {
   return await sendEmail(user.email, emailContent.subject, emailContent.html, emailContent.text);
 };
 
+const sendSharedAccessEmail = async (recipientEmail, resourceType, resourceName, inviter, shareUrl) => {
+  const emailContent = createSharedAccessEmail(recipientEmail, resourceType, resourceName, inviter, shareUrl);
+  return await sendEmail(recipientEmail, emailContent.subject, emailContent.html, emailContent.text);
+};
+
 module.exports = {
   sendVerificationEmail,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendSharedAccessEmail
 };

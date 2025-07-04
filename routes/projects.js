@@ -1,10 +1,131 @@
 const express = require('express');
 const Project = require('../models/Project');
-const { generateShareToken, generateShareUrl, isValidSharePermission } = require('../utils/shareUtils');
-const { authenticate, requireOwnership } = require('../middleware/auth');
+const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeEmails } = require('../utils/shareUtils');
+const { authenticate, requireOwnership, requireSharedAuth, optionalSharedAuth, checkEmailAccess } = require('../middleware/auth');
+const emailService = require('../services/emailService');
 const router = express.Router();
 
-// Apply authentication middleware to all routes
+// Shared routes (public access)
+// Get shared project by token
+router.get('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), async (req, res) => {
+  try {
+    const project = req.resource;
+
+    // Check if share has expired
+    if (project.shareExpiresAt && new Date() > project.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
+      });
+    }
+
+    // Get tasks for this project
+    const Task = require('../models/Task');
+    const tasks = await Task.find({
+      project: project.name,
+      userId: project.userId
+    }).select('title description completed timeTracking dueDate tags createdAt updatedAt');
+
+    // Calculate project statistics
+    const totalTasks = tasks.length;
+    const completedTasks = tasks.filter(task => task.completed).length;
+    const pendingTasks = totalTasks - completedTasks;
+    const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+    // Calculate total time tracked
+    const totalTimeTracked = tasks.reduce((total, task) => {
+      return total + (task.timeTracking?.totalTime || 0);
+    }, 0);
+
+    // Only increment view count and update last viewed time if user is authenticated
+    if (req.user) {
+      project.shareViewCount += 1;
+      project.lastViewedAt = new Date();
+      await project.save();
+    }
+
+    // Check if current user has email-based access
+    const hasEmailAccess = req.hasEmailAccess || false;
+    const effectivePermission = hasEmailAccess ? 'editable' : project.sharePermission;
+
+    res.json({
+      success: true,
+      data: {
+        project,
+        tasks,
+        projectStats: {
+          totalTasks,
+          completedTasks,
+          pendingTasks,
+          completionRate,
+          totalTimeTracked
+        },
+        sharePermission: effectivePermission,
+        hasEmailAccess,
+        shareStats: {
+          viewCount: project.shareViewCount,
+          lastViewedAt: project.lastViewedAt,
+          shareCreatedAt: project.shareCreatedAt,
+          shareExpiresAt: project.shareExpiresAt
+        }
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching shared project');
+  }
+});
+
+// Update shared project (if editable)
+router.put('/shared/:token', optionalSharedAuth, checkEmailAccess(Project), async (req, res) => {
+  try {
+    const project = req.resource;
+
+    // Check if share has expired
+    if (project.shareExpiresAt && new Date() > project.shareExpiresAt) {
+      return res.status(410).json({
+        success: false,
+        error: 'This share link has expired'
+      });
+    }
+
+    // Check if user can edit (either has email access or project is editable)
+    const canEdit = req.hasEmailAccess || project.sharePermission === 'editable';
+
+    if (!canEdit) {
+      return res.status(403).json({
+        success: false,
+        error: 'This shared project is read-only'
+      });
+    }
+
+    // Require authentication for editing
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required to edit shared content'
+      });
+    }
+
+    const { name, description, color } = req.body;
+
+    // Update only the fields that are provided
+    if (name !== undefined) project.name = name;
+    if (description !== undefined) project.description = description;
+    if (color !== undefined) project.color = color;
+
+    const updatedProject = await project.save();
+
+    res.json({
+      success: true,
+      data: updatedProject,
+      message: 'Shared project updated successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'updating shared project');
+  }
+});
+
+// Apply authentication middleware to all other routes
 router.use(authenticate);
 
 // Utility function to handle errors consistently
@@ -156,16 +277,13 @@ router.delete('/:id', requireOwnership(Project), async (req, res) => {
 // Create share link for project
 router.post('/:id/share', requireOwnership(Project), async (req, res) => {
   try {
-    const { permission = 'readonly' } = req.body;
+    const { allowedEmails = [] } = req.body;
 
-    if (!isValidSharePermission(permission)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid permission. Must be "readonly" or "editable"'
-      });
-    }
+    // Validate and normalize email addresses
+    const normalizedEmails = validateAndNormalizeEmails(allowedEmails);
 
     const project = req.resource;
+    const previousEmails = Array.isArray(project.allowedEmails) ? project.allowedEmails : [];
 
     // Generate new share token if not already shared
     if (!project.shareToken) {
@@ -175,118 +293,41 @@ router.post('/:id/share', requireOwnership(Project), async (req, res) => {
       project.shareExpiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     }
 
-    project.sharePermission = permission;
+    // Always set to readonly - only email-based access allows editing
+    project.sharePermission = 'readonly';
     project.isShared = true;
+    project.allowedEmails = normalizedEmails;
 
     const updatedProject = await project.save();
     const shareUrl = generateShareUrl('project', project.shareToken);
+
+    // Send notification to newly added emails (async, non-blocking)
+    const newEmails = normalizedEmails.filter(email => !previousEmails.includes(email));
+    if (newEmails.length > 0) {
+      const inviter = req.user.firstName ? `${req.user.firstName} ${req.user.lastName || ''}`.trim() : req.user.email;
+      newEmails.forEach(email => {
+        emailService.sendSharedAccessEmail(
+          email,
+          'project',
+          project.name,
+          inviter,
+          shareUrl
+        ).catch(err => console.error('Failed to send shared access email:', err));
+      });
+    }
 
     res.json({
       success: true,
       data: {
         project: updatedProject,
         shareUrl,
-        shareToken: project.shareToken
+        shareToken: project.shareToken,
+        allowedEmails: normalizedEmails
       },
       message: 'Share link created successfully'
     });
   } catch (error) {
     handleError(error, res, 'creating share link');
-  }
-});
-
-// Get shared project by token
-router.get('/shared/:token', async (req, res) => {
-  try {
-    const project = await Project.findOne({
-      shareToken: req.params.token,
-      isShared: true
-    });
-
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        error: 'Shared project not found or no longer available'
-      });
-    }
-
-    // Check if share has expired
-    if (project.shareExpiresAt && new Date() > project.shareExpiresAt) {
-      return res.status(410).json({
-        success: false,
-        error: 'This share link has expired'
-      });
-    }
-
-    // Increment view count and update last viewed time
-    project.shareViewCount += 1;
-    project.lastViewedAt = new Date();
-    await project.save();
-
-    res.json({
-      success: true,
-      data: {
-        project,
-        sharePermission: project.sharePermission,
-        shareStats: {
-          viewCount: project.shareViewCount,
-          lastViewedAt: project.lastViewedAt,
-          shareCreatedAt: project.shareCreatedAt,
-          shareExpiresAt: project.shareExpiresAt
-        }
-      }
-    });
-  } catch (error) {
-    handleError(error, res, 'fetching shared project');
-  }
-});
-
-// Update shared project (if editable)
-router.put('/shared/:token', async (req, res) => {
-  try {
-    const project = await Project.findOne({
-      shareToken: req.params.token,
-      isShared: true
-    });
-
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        error: 'Shared project not found or no longer available'
-      });
-    }
-
-    // Check if share has expired
-    if (project.shareExpiresAt && new Date() > project.shareExpiresAt) {
-      return res.status(410).json({
-        success: false,
-        error: 'This share link has expired'
-      });
-    }
-
-    if (project.sharePermission !== 'editable') {
-      return res.status(403).json({
-        success: false,
-        error: 'This shared project is read-only'
-      });
-    }
-
-    const { name, description, color } = req.body;
-
-    // Update only the fields that are provided
-    if (name !== undefined) project.name = name;
-    if (description !== undefined) project.description = description;
-    if (color !== undefined) project.color = color;
-
-    const updatedProject = await project.save();
-
-    res.json({
-      success: true,
-      data: updatedProject,
-      message: 'Shared project updated successfully'
-    });
-  } catch (error) {
-    handleError(error, res, 'updating shared project');
   }
 });
 

@@ -55,7 +55,13 @@ const projectSchema = new mongoose.Schema({
   shareExpiresAt: {
     type: Date,
     default: null
-  }
+  },
+  // Email-based access control
+  allowedEmails: [{
+    type: String,
+    trim: true,
+    lowercase: true
+  }]
 }, {
   timestamps: true
 });
