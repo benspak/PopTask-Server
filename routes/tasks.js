@@ -3,7 +3,7 @@ const Task = require('../models/Task');
 const User = require('../models/User');
 const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeUsernames } = require('../utils/shareUtils');
 const router = express.Router();
-const { authenticate, requireOwnership, requireSharedAuth, optionalSharedAuth, checkUsernameAccess } = require('../middleware/auth');
+const { authenticate, requireOwnership, requireOwnershipOrUsernameAccess, requireSharedAuth, optionalSharedAuth, checkUsernameAccess } = require('../middleware/auth');
 const emailService = require('../services/emailService');
 
 // Shared routes (public access)
@@ -314,7 +314,7 @@ router.post('/', async (req, res) => {
 });
 
 // Update task
-router.put('/:id', requireOwnership(Task), async (req, res) => {
+router.put('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
     const { title, description, dueDate, project, tags, completed, priority, estimatedTime } = req.body;
 
@@ -343,8 +343,22 @@ router.put('/:id', requireOwnership(Task), async (req, res) => {
 });
 
 // Delete task
-router.delete('/:id', requireOwnership(Task), async (req, res) => {
+router.delete('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
+    const task = req.resource;
+
+    // Only allow deletion if user is the owner
+    // Shared users should use "leave" instead of "delete"
+    const canDelete = req.user._id.toString() === task.userId.toString();
+
+    if (!canDelete) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied',
+        message: 'Only the task owner can delete this task. Use "Leave" to remove yourself from shared tasks.'
+      });
+    }
+
     const deletedTask = await Task.findByIdAndDelete(req.params.id);
 
     res.json({
@@ -358,7 +372,7 @@ router.delete('/:id', requireOwnership(Task), async (req, res) => {
 });
 
 // Toggle task completion
-router.patch('/:id/toggle', requireOwnership(Task), async (req, res) => {
+router.patch('/:id/toggle', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
     const task = req.resource;
     task.completed = !task.completed;
@@ -622,6 +636,64 @@ router.put('/:id/estimated-time', requireOwnership(Task), async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'updating estimated time');
+  }
+});
+
+// Leave shared task
+router.post('/:id/leave', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
+  try {
+    const task = req.resource;
+    const currentUsername = req.user.username.toLowerCase();
+
+    // Check if user is the owner
+    if (task.userId.toString() === req.user._id.toString()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Cannot leave own task',
+        message: 'You cannot leave a task that you own. Use delete instead.'
+      });
+    }
+
+    // Check if user has username-based access
+    if (!req.hasUsernameAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied',
+        message: 'You do not have access to leave this task'
+      });
+    }
+
+    // Remove current user from sharedUsernames
+    if (task.sharedUsernames && task.sharedUsernames.includes(currentUsername)) {
+      task.sharedUsernames = task.sharedUsernames.filter(username => username !== currentUsername);
+
+      // If no more shared users, disable sharing
+      if (task.sharedUsernames.length === 0) {
+        task.isShared = false;
+        task.shareToken = null;
+        task.sharePermission = 'readonly';
+        task.shareViewCount = 0;
+        task.lastViewedAt = null;
+        task.shareCreatedAt = null;
+        task.shareExpiresAt = null;
+      }
+
+      const updatedTask = await task.save();
+
+      res.json({
+        success: true,
+        data: updatedTask,
+        message: 'Successfully left the shared task'
+      });
+    } else {
+      return res.status(400).json({
+        success: false,
+        error: 'Not shared with user',
+        message: 'You are not currently shared with this task'
+      });
+    }
+  } catch (error) {
+    handleError(error, res, 'leaving shared task');
   }
 });
 

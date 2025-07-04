@@ -12,6 +12,7 @@ const uploadRoutes = require('./routes/uploads');
 const healthRoutes = require('./routes/health');
 const authRoutes = require('./routes/auth');
 const feedbackRoutes = require('./routes/feedback');
+const paymentRoutes = require('./routes/payments');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -86,6 +87,7 @@ app.use('/api/uploads', uploadRoutes);
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

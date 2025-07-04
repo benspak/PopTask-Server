@@ -384,6 +384,66 @@ const checkEmailAccess = (resourceModel) => {
   };
 };
 
+// Middleware to allow both owners and username-shared users to edit content
+const requireOwnershipOrUsernameAccess = (resourceModel) => {
+  return async (req, res, next) => {
+    try {
+      const resourceId = req.params.id || req.params.taskId || req.params.projectId;
+
+      if (!resourceId) {
+        return res.status(400).json({
+          error: 'Resource ID required',
+          message: 'Resource ID is missing from request'
+        });
+      }
+
+      const resource = await resourceModel.findById(resourceId);
+
+      if (!resource) {
+        return res.status(404).json({
+          error: 'Resource not found',
+          message: 'The requested resource does not exist'
+        });
+      }
+
+      // Admin can access any resource (read-only)
+      if (req.user.userType === 'admin') {
+        req.resource = resource;
+        return next();
+      }
+
+      // Check if user owns the resource
+      if (resource.userId && resource.userId.toString() === req.user._id.toString()) {
+        req.resource = resource;
+        return next();
+      }
+
+      // Check if user has username-based access to shared content
+      if (resource.isShared && resource.sharedUsernames && resource.sharedUsernames.length > 0) {
+        const userUsername = req.user.username.toLowerCase();
+        const hasUsernameAccess = resource.sharedUsernames.includes(userUsername);
+
+        if (hasUsernameAccess) {
+          // User has username-based access, allow editing
+          req.resource = resource;
+          req.hasUsernameAccess = true;
+          return next();
+        }
+      }
+
+      return res.status(403).json({
+        error: 'Access denied',
+        message: 'You do not have permission to access this resource'
+      });
+    } catch (error) {
+      return res.status(500).json({
+        error: 'Server error',
+        message: 'Failed to verify resource access'
+      });
+    }
+  };
+};
+
 module.exports = {
   generateToken,
   generateRefreshToken,
@@ -394,6 +454,7 @@ module.exports = {
   requireAdmin,
   requireProOrAdmin,
   requireOwnership,
+  requireOwnershipOrUsernameAccess,
   authRateLimit,
   requireSharedAuth,
   optionalSharedAuth,

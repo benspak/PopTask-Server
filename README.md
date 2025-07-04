@@ -1,13 +1,13 @@
 # PopTask Backend API
 
-A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, and sharing features.
+A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, and collaboration tools.
 
 ## 💰 Business Value
 
 **Target Market**: SaaS productivity platform serving SMBs and freelancers
 **Revenue Potential**: $20M+ ARR by 2050 through scalable subscription model
 **Value Delivered**: 10x ROI through time savings and team collaboration
-**Key Features**: User authentication, task sharing, project management, file storage
+**Key Features**: User authentication, task sharing, project management, file storage, time tracking, collaboration
 
 ## 🚀 Features
 
@@ -17,6 +17,10 @@ A production-ready Node.js/Express backend for the PopTask application with Mong
 - **MongoDB Integration** with Mongoose ODM
 - **File Upload System** with GridFS storage (10MB limit)
 - **Task & Project Sharing** with permission-based access control
+- **Shared Content System** for viewing tasks and projects shared with users
+- **Time Tracking** with start/stop timer, session history, and statistics
+- **User Limits** with Basic (10 tasks/3 projects) and Pro (unlimited) tiers
+- **Collaboration Features** with username-based sharing and public links
 - **CORS Configuration** for cross-origin requests
 - **Security Headers** with Helmet.js
 - **Rate Limiting** on authentication endpoints
@@ -24,6 +28,7 @@ A production-ready Node.js/Express backend for the PopTask application with Mong
 - **Production Logging** with Morgan
 - **Input Validation** with express-validator
 - **Environment Configuration** for flexible deployment
+- **Feedback System** for user suggestions and bug reports
 
 ## 📋 Prerequisites
 
@@ -157,6 +162,11 @@ docker-compose down
 - `POST /api/tasks/:id/share` - Share task with user
 - `POST /api/tasks/:id/share/add-user` - Add user to shared task
 - `DELETE /api/tasks/:id/share/remove-user` - Remove user from shared task
+- `GET /api/tasks/shared` - Get shared tasks
+- `POST /api/tasks/:id/start-timer` - Start time tracking
+- `POST /api/tasks/:id/stop-timer` - Stop time tracking
+- `GET /api/tasks/:id/time-summary` - Get time tracking summary
+- `GET /api/tasks/limits` - Get task limits for user
 
 ### Projects
 - `GET /api/projects` - Get all projects
@@ -165,11 +175,22 @@ docker-compose down
 - `PUT /api/projects/:id` - Update project
 - `DELETE /api/projects/:id` - Delete project
 - `POST /api/projects/:id/share` - Share project with user
+- `GET /api/projects/shared` - Get shared projects
+- `GET /api/projects/limits` - Get project limits for user
 
 ### File Uploads
 - `POST /api/uploads/task/:taskId` - Upload file to task
 - `DELETE /api/uploads/task/:taskId/file/:filename` - Delete file
 - `GET /api/uploads/files/:filename` - Download file
+
+### Shared Content
+- `GET /api/tasks/shared/:token` - Get shared task by token
+- `GET /api/projects/shared/:token` - Get shared project by token
+- `PUT /api/tasks/shared/:token` - Update shared task
+- `PUT /api/projects/shared/:token` - Update shared project
+
+### Feedback
+- `POST /api/feedback` - Send feedback email
 
 ## 🔍 Query Parameters
 
@@ -192,6 +213,7 @@ docker-compose down
   displayName: String (required),
   biography: String,
   profilePicture: String,
+  userType: String (enum: ['basic', 'pro', 'admin'], default: 'basic'),
   isEmailVerified: Boolean (default: false),
   emailVerificationToken: String,
   passwordResetToken: String,
@@ -214,19 +236,37 @@ docker-compose down
   project: String,
   tags: [String] (max 3),
   completed: Boolean (default: false),
+  priority: String (enum: ['low', 'medium', 'high'], default: 'medium'),
   userId: ObjectId (ref: 'User'),
-  sharedWith: [{
-    userId: ObjectId (ref: 'User'),
-    permission: String (enum: ['readonly', 'editable']),
-    addedAt: Date
-  }],
-  attachments: [{
+  // Sharing fields
+  shareToken: String (unique),
+  sharePermission: String (enum: ['readonly', 'editable']),
+  isShared: Boolean (default: false),
+  sharedUsernames: [String],
+  shareViewCount: Number (default: 0),
+  shareCreatedAt: Date,
+  shareExpiresAt: Date,
+  // Time tracking fields
+  timeTracking: {
+    isRunning: Boolean (default: false),
+    startTime: Date,
+    totalTime: Number (default: 0),
+    sessions: [{
+      startTime: Date,
+      endTime: Date,
+      duration: Number
+    }]
+  },
+  estimatedTime: Number (default: 0),
+  // File attachments
+  fileAttachments: [{
     filename: String,
     originalName: String,
     mimetype: String,
     size: Number,
     data: Buffer,
-    md5: String
+    hash: String,
+    uploadedAt: Date
   }],
   createdAt: Date,
   updatedAt: Date
@@ -236,17 +276,21 @@ docker-compose down
 ### Project Schema
 ```javascript
 {
-  id: String (required, unique),
   name: String (required),
   description: String,
-  color: String,
+  color: String (default: '#3182ce'),
+  active: Boolean (default: true),
   userId: ObjectId (ref: 'User'),
-  sharedWith: [{
-    userId: ObjectId (ref: 'User'),
-    permission: String (enum: ['readonly', 'editable']),
-    addedAt: Date
-  }],
-  createdAt: Date
+  // Sharing fields
+  shareToken: String (unique),
+  sharePermission: String (enum: ['readonly', 'editable']),
+  isShared: Boolean (default: false),
+  sharedUsernames: [String],
+  shareViewCount: Number (default: 0),
+  shareCreatedAt: Date,
+  shareExpiresAt: Date,
+  createdAt: Date,
+  updatedAt: Date
 }
 ```
 
@@ -266,6 +310,8 @@ docker-compose down
 - **File Upload Limits** - Size and type restrictions (10MB max)
 - **Error Handling** - No sensitive data exposure
 - **Password Requirements** - Minimum 12 characters with uppercase, lowercase, and special character
+- **User Limits** - Basic users limited to 10 tasks and 3 projects
+- **Access Control** - Proper validation for shared content access
 
 ### Production Security Checklist
 - [x] Use HTTPS in production
@@ -280,6 +326,7 @@ docker-compose down
 - [x] Add password reset functionality
 - [x] Add account locking
 - [x] Add password strength requirements
+- [x] Add user limits and access control
 - [ ] Add request logging
 - [ ] Add API documentation
 
@@ -303,6 +350,9 @@ npm run test:coverage
 - Authentication tests
 - File upload tests
 - Sharing functionality tests
+- Time tracking tests
+- User limits tests
+- Shared content tests
 
 ## 📈 Monitoring & Logging
 
@@ -343,6 +393,9 @@ npm run seed
 
 # Create admin user
 npm run seed:admin
+
+# Create shared content for testing
+node scripts/create-shared-content.js
 ```
 
 ### Backup & Restore
@@ -380,6 +433,19 @@ See the main [DEPLOYMENT.md](../DEPLOYMENT.md) for detailed instructions.
 4. User can login and receive JWT tokens
 5. Refresh tokens used for session management
 6. Account locked after 5 failed attempts
+
+### Time Tracking Flow
+1. User starts timer on a task
+2. Session begins and is tracked
+3. User can stop timer to end session
+4. Total time accumulated across all sessions
+5. Statistics available for progress tracking
+
+### Sharing Flow
+1. User shares task/project with username
+2. Shared content appears in recipient's shared panel
+3. Recipient can view and optionally edit (based on permissions)
+4. Public share links available for external access
 
 ### Error Responses
 All endpoints return consistent error responses:

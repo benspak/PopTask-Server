@@ -2,7 +2,7 @@ const express = require('express');
 const Project = require('../models/Project');
 const User = require('../models/User');
 const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeUsernames } = require('../utils/shareUtils');
-const { authenticate, requireOwnership, requireSharedAuth, optionalSharedAuth, checkUsernameAccess } = require('../middleware/auth');
+const { authenticate, requireOwnership, requireOwnershipOrUsernameAccess, requireSharedAuth, optionalSharedAuth, checkUsernameAccess } = require('../middleware/auth');
 const emailService = require('../services/emailService');
 const router = express.Router();
 
@@ -281,7 +281,7 @@ router.post('/', async (req, res) => {
 });
 
 // Update project
-router.put('/:id', requireOwnership(Project), async (req, res) => {
+router.put('/:id', requireOwnershipOrUsernameAccess(Project), async (req, res) => {
   try {
     const { name, description, color } = req.body;
 
@@ -296,9 +296,10 @@ router.put('/:id', requireOwnership(Project), async (req, res) => {
       }
 
       // Check if any of the shared users already have a project with this name
+      // Use the project owner's ID for the check, not the current user's ID
       const existingProject = await Project.findOne({
         $or: [
-          { userId: req.user._id, name: name, active: true, _id: { $ne: project._id } },
+          { userId: project.userId, name: name, active: true, _id: { $ne: project._id } },
           {
             sharedUsernames: { $in: allSharedUsers },
             name: name,
@@ -334,8 +335,22 @@ router.put('/:id', requireOwnership(Project), async (req, res) => {
 });
 
 // Delete project
-router.delete('/:id', requireOwnership(Project), async (req, res) => {
+router.delete('/:id', requireOwnershipOrUsernameAccess(Project), async (req, res) => {
   try {
+    const project = req.resource;
+
+    // Only allow deletion if user is the owner
+    // Shared users should use "leave" instead of "delete"
+    const canDelete = req.user._id.toString() === project.userId.toString();
+
+    if (!canDelete) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied',
+        message: 'Only the project owner can delete this project. Use "Leave" to remove yourself from shared projects.'
+      });
+    }
+
     const deletedProject = await Project.findByIdAndDelete(req.params.id);
 
     res.json({
@@ -448,6 +463,64 @@ router.delete('/:id/share', requireOwnership(Project), async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'disabling sharing');
+  }
+});
+
+// Leave shared project
+router.post('/:id/leave', requireOwnershipOrUsernameAccess(Project), async (req, res) => {
+  try {
+    const project = req.resource;
+    const currentUsername = req.user.username.toLowerCase();
+
+    // Check if user is the owner
+    if (project.userId.toString() === req.user._id.toString()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Cannot leave own project',
+        message: 'You cannot leave a project that you own. Use delete instead.'
+      });
+    }
+
+    // Check if user has username-based access
+    if (!req.hasUsernameAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied',
+        message: 'You do not have access to leave this project'
+      });
+    }
+
+    // Remove current user from sharedUsernames
+    if (project.sharedUsernames && project.sharedUsernames.includes(currentUsername)) {
+      project.sharedUsernames = project.sharedUsernames.filter(username => username !== currentUsername);
+
+      // If no more shared users, disable sharing
+      if (project.sharedUsernames.length === 0) {
+        project.isShared = false;
+        project.shareToken = null;
+        project.sharePermission = 'readonly';
+        project.shareViewCount = 0;
+        project.lastViewedAt = null;
+        project.shareCreatedAt = null;
+        project.shareExpiresAt = null;
+      }
+
+      const updatedProject = await project.save();
+
+      res.json({
+        success: true,
+        data: updatedProject,
+        message: 'Successfully left the shared project'
+      });
+    } else {
+      return res.status(400).json({
+        success: false,
+        error: 'Not shared with user',
+        message: 'You are not currently shared with this project'
+      });
+    }
+  } catch (error) {
+    handleError(error, res, 'leaving shared project');
   }
 });
 
