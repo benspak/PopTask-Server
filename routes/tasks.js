@@ -139,6 +139,44 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Get shared tasks that the current user has access to
+router.get('/shared', authenticate, async (req, res) => {
+  try {
+    const currentUsername = req.user.username.toLowerCase();
+
+    // Find tasks that are shared with the current user
+    const sharedTasks = await Task.find({
+      isShared: true,
+      sharedUsernames: { $in: [currentUsername] },
+      // Only include non-expired shares
+      $or: [
+        { shareExpiresAt: { $exists: false } },
+        { shareExpiresAt: { $gt: new Date() } }
+      ]
+    }).populate('userId', 'firstName lastName email username');
+
+    // Transform the data to include owner information
+    const transformedTasks = sharedTasks.map(task => ({
+      ...task.toObject(),
+      owner: {
+        firstName: task.userId.firstName,
+        lastName: task.userId.lastName,
+        email: task.userId.email,
+        username: task.userId.username
+      },
+      isSharedWithMe: true
+    }));
+
+    res.json({
+      success: true,
+      data: transformedTasks,
+      count: transformedTasks.length
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching shared tasks');
+  }
+});
+
 // Get task limits information
 router.get('/limits', authenticate, async (req, res) => {
   try {
@@ -204,12 +242,59 @@ router.post('/', async (req, res) => {
       }
     }
 
+    // Validate project access
+    let projectName = project || 'general';
+    let projectOwnerId = req.user._id;
+
+    // If a specific project is provided, check if user has access to it
+    if (project && project !== 'general') {
+      const Project = require('../models/Project');
+
+      // First check if user owns the project
+      let userProject = await Project.findOne({
+        name: project,
+        userId: req.user._id,
+        active: true
+      });
+
+      // If user doesn't own it, check if it's shared with them
+      if (!userProject) {
+        const currentUsername = req.user.username.toLowerCase();
+        const sharedProject = await Project.findOne({
+          name: project,
+          isShared: true,
+          sharedUsernames: { $in: [currentUsername] },
+          active: true,
+          // Only include non-expired shares
+          $or: [
+            { shareExpiresAt: { $exists: false } },
+            { shareExpiresAt: { $gt: new Date() } }
+          ]
+        });
+
+        if (sharedProject) {
+          // User has access to shared project, use the project owner's ID
+          projectOwnerId = sharedProject.userId;
+          projectName = sharedProject.name;
+        } else {
+          return res.status(403).json({
+            success: false,
+            error: 'Access denied',
+            message: 'You do not have access to this project'
+          });
+        }
+      } else {
+        // User owns the project
+        projectName = userProject.name;
+      }
+    }
+
     const newTask = new Task({
-      userId: req.user._id,
+      userId: projectOwnerId, // Use the project owner's ID
       title: title,
       description: description || '',
       dueDate: dueDate || null,
-      project: project || 'general',
+      project: projectName,
       tags: tags || [],
       completed: completed || false,
       priority: priority || 'medium',

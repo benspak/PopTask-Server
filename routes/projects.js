@@ -143,6 +143,45 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Get shared projects that the current user has access to
+router.get('/shared', authenticate, async (req, res) => {
+  try {
+    const currentUsername = req.user.username.toLowerCase();
+
+    // Find projects that are shared with the current user
+    const sharedProjects = await Project.find({
+      isShared: true,
+      sharedUsernames: { $in: [currentUsername] },
+      active: true,
+      // Only include non-expired shares
+      $or: [
+        { shareExpiresAt: { $exists: false } },
+        { shareExpiresAt: { $gt: new Date() } }
+      ]
+    }).populate('userId', 'firstName lastName email username');
+
+    // Transform the data to include owner information
+    const transformedProjects = sharedProjects.map(project => ({
+      ...project.toObject(),
+      owner: {
+        firstName: project.userId.firstName,
+        lastName: project.userId.lastName,
+        email: project.userId.email,
+        username: project.userId.username
+      },
+      isSharedWithMe: true
+    }));
+
+    res.json({
+      success: true,
+      data: transformedProjects,
+      count: transformedProjects.length
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching shared projects');
+  }
+});
+
 // Get project limits information
 router.get('/limits', authenticate, async (req, res) => {
   try {
