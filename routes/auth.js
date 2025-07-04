@@ -1,0 +1,791 @@
+const express = require('express');
+const { body, validationResult } = require('express-validator');
+const rateLimit = require('express-rate-limit');
+const User = require('../models/User');
+const {
+  generateToken,
+  generateRefreshToken,
+  authenticate,
+  requireAdmin,
+  requireEmailVerification,
+  authRateLimit
+} = require('../middleware/auth');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
+
+const router = express.Router();
+
+// Rate limiting for auth endpoints
+const authLimiter = rateLimit(authRateLimit);
+
+// Validation middleware
+const validateRegistration = [
+  body('email')
+    .isEmail()
+    .normalizeEmail()
+    .withMessage('Please provide a valid email address'),
+  body('password')
+    .isLength({ min: 12 })
+    .withMessage('Password must be at least 12 characters long')
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/)
+    .withMessage('Password must contain at least one uppercase letter, one lowercase letter, and one special character'),
+  body('firstName')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('First name must be between 1 and 50 characters'),
+  body('lastName')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Last name must be between 1 and 50 characters'),
+  body('displayName')
+    .trim()
+    .isLength({ min: 1, max: 100 })
+    .withMessage('Display name must be between 1 and 100 characters'),
+  body('username')
+    .trim()
+    .isLength({ min: 3, max: 30 })
+    .matches(/^[a-zA-Z0-9_-]+$/)
+    .withMessage('Username must be 3-30 characters and contain only letters, numbers, underscores, and hyphens')
+];
+
+const validateLogin = [
+  body('email')
+    .isEmail()
+    .normalizeEmail()
+    .withMessage('Please provide a valid email address'),
+  body('password')
+    .notEmpty()
+    .withMessage('Password is required')
+];
+
+const validateProfileUpdate = [
+  body('firstName')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('First name must be between 1 and 50 characters'),
+  body('lastName')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Last name must be between 1 and 50 characters'),
+  body('displayName')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 100 })
+    .withMessage('Display name must be between 1 and 100 characters'),
+  body('username')
+    .optional()
+    .trim()
+    .isLength({ min: 3, max: 30 })
+    .matches(/^[a-zA-Z0-9_-]+$/)
+    .withMessage('Username must be 3-30 characters and contain only letters, numbers, underscores, and hyphens'),
+  body('biography')
+    .optional()
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage('Biography cannot exceed 500 characters')
+];
+
+const validatePasswordChange = [
+  body('currentPassword')
+    .notEmpty()
+    .withMessage('Current password is required'),
+  body('newPassword')
+    .isLength({ min: 12 })
+    .withMessage('New password must be at least 12 characters long')
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/)
+    .withMessage('New password must contain at least one uppercase letter, one lowercase letter, and one special character')
+];
+
+// Helper function to handle validation errors
+const handleValidationErrors = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      error: 'Validation Error',
+      message: 'Please check your input data',
+      details: errors.array()
+    });
+  }
+  next();
+};
+
+// @route   POST /api/auth/register
+// @desc    Register a new user
+// @access  Public
+router.post('/register', authLimiter, validateRegistration, handleValidationErrors, async (req, res) => {
+  try {
+    const { email, password, firstName, lastName, displayName, username } = req.body;
+
+    // Check if user already exists
+    const existingUser = await User.findOne({
+      $or: [{ email: email.toLowerCase() }, { username: username.toLowerCase() }]
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        error: 'User already exists',
+        message: existingUser.email === email.toLowerCase()
+          ? 'An account with this email already exists'
+          : 'This username is already taken'
+      });
+    }
+
+    // Create new user
+    const user = new User({
+      email,
+      password,
+      firstName,
+      lastName,
+      displayName,
+      username: username.toLowerCase()
+    });
+
+    await user.save();
+
+    // Generate verification URL
+    const verificationUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/verify-email?token=${user.emailVerificationToken}`;
+
+    // Send verification email
+    try {
+      await sendVerificationEmail(user, verificationUrl);
+    } catch (emailError) {
+      console.error('Failed to send verification email:', emailError);
+      // Don't fail registration if email fails
+    }
+
+    // Generate tokens
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    res.status(201).json({
+      message: 'User registered successfully. Please check your email to verify your account.',
+      user: user.toPublicJSON(),
+      token,
+      refreshToken
+    });
+
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({
+      error: 'Registration failed',
+      message: 'Failed to create user account'
+    });
+  }
+});
+
+// @route   POST /api/auth/login
+// @desc    Login user
+// @access  Public
+router.post('/login', authLimiter, validateLogin, handleValidationErrors, async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    console.log('🔐 Login attempt for email:', email);
+
+    // Find user by email
+    const user = await User.findByEmail(email);
+    if (!user) {
+      console.log('❌ User not found for email:', email);
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        message: 'Email or password is incorrect'
+      });
+    }
+
+    // Check if account is locked
+    if (user.isLocked) {
+      console.log('❌ Account locked for user:', email);
+      return res.status(423).json({
+        error: 'Account locked',
+        message: 'Your account has been temporarily locked due to multiple failed login attempts'
+      });
+    }
+
+    // Check if account is active
+    if (!user.isActive) {
+      console.log('❌ Account disabled for user:', email);
+      return res.status(401).json({
+        error: 'Account disabled',
+        message: 'Your account has been disabled'
+      });
+    }
+
+    // Verify password
+    const isPasswordValid = await user.comparePassword(password);
+    if (!isPasswordValid) {
+      console.log('❌ Invalid password for user:', email);
+      // Increment login attempts
+      await user.incLoginAttempts();
+
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        message: 'Email or password is incorrect'
+      });
+    }
+
+    // Reset login attempts on successful login
+    await user.resetLoginAttempts();
+
+    // Generate tokens
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    console.log('✅ Login successful for user:', email);
+    console.log('🔑 Tokens generated:', {
+      hasToken: !!token,
+      hasRefreshToken: !!refreshToken,
+      tokenLength: token?.length,
+      refreshTokenLength: refreshToken?.length
+    });
+
+    res.json({
+      message: 'Login successful',
+      user: user.toPublicJSON(),
+      token,
+      refreshToken
+    });
+
+  } catch (error) {
+    console.error('❌ Login error:', error);
+    res.status(500).json({
+      error: 'Login failed',
+      message: 'Failed to authenticate user'
+    });
+  }
+});
+
+// @route   POST /api/auth/logout
+// @desc    Logout user
+// @access  Private
+router.post('/logout', authenticate, async (req, res) => {
+  try {
+    // In a more sophisticated implementation, you might want to:
+    // 1. Add the token to a blacklist
+    // 2. Invalidate the refresh token
+    // 3. Log the logout event
+
+    res.json({
+      message: 'Logged out successfully'
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
+    res.status(500).json({
+      error: 'Logout failed',
+      message: 'Failed to logout'
+    });
+  }
+});
+
+// @route   POST /api/auth/refresh
+// @desc    Refresh access token
+// @access  Public
+router.post('/refresh', async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+    console.log('🔄 Refresh token request received');
+
+    if (!refreshToken) {
+      console.log('❌ No refresh token provided');
+      return res.status(400).json({
+        error: 'Refresh token required',
+        message: 'Please provide a refresh token'
+      });
+    }
+
+    // Verify refresh token using the same JWT secret
+    const jwt = require('jsonwebtoken');
+    const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
+
+    console.log('🔍 Verifying refresh token...');
+    const decoded = jwt.verify(refreshToken, JWT_SECRET, {
+      issuer: 'poptask-api',
+      audience: 'poptask-users'
+    });
+
+    console.log('🔍 Decoded token:', { userId: decoded.userId, type: decoded.type });
+
+    if (decoded.type !== 'refresh') {
+      console.log('❌ Invalid token type:', decoded.type);
+      return res.status(401).json({
+        error: 'Invalid token type',
+        message: 'Invalid refresh token'
+      });
+    }
+
+    // Find user
+    console.log('🔍 Finding user with ID:', decoded.userId);
+    const user = await User.findById(decoded.userId).select('-password');
+    if (!user || !user.isActive || user.isLocked) {
+      console.log('❌ User not found or inactive:', {
+        userExists: !!user,
+        isActive: user?.isActive,
+        isLocked: user?.isLocked
+      });
+      return res.status(401).json({
+        error: 'Invalid refresh token',
+        message: 'User not found or account inactive'
+      });
+    }
+
+    console.log('✅ User found and active:', user.email);
+
+    // Generate new tokens
+    const newToken = generateToken(user._id);
+    const newRefreshToken = generateRefreshToken(user._id);
+
+    console.log('✅ New tokens generated');
+
+    res.json({
+      message: 'Token refreshed successfully',
+      token: newToken,
+      refreshToken: newRefreshToken,
+      user: user.toPublicJSON()
+    });
+
+  } catch (error) {
+    console.error('❌ Token refresh error:', error);
+    res.status(401).json({
+      error: 'Token refresh failed',
+      message: 'Invalid or expired refresh token'
+    });
+  }
+});
+
+// @route   GET /api/auth/me
+// @desc    Get current user profile
+// @access  Private
+router.get('/me', authenticate, async (req, res) => {
+  try {
+    res.json({
+      user: req.user.toPublicJSON()
+    });
+  } catch (error) {
+    console.error('Get profile error:', error);
+    res.status(500).json({
+      error: 'Failed to get profile',
+      message: 'Failed to retrieve user profile'
+    });
+  }
+});
+
+// @route   PUT /api/auth/profile
+// @desc    Update user profile
+// @access  Private
+router.put('/profile', authenticate, requireEmailVerification, validateProfileUpdate, handleValidationErrors, async (req, res) => {
+  try {
+    const { firstName, lastName, displayName, username, biography, profilePicture } = req.body;
+    const updates = {};
+
+    // Check for username uniqueness if provided
+    if (username && username.toLowerCase() !== req.user.username) {
+      const existingUser = await User.findByUsername(username);
+      if (existingUser) {
+        return res.status(409).json({
+          error: 'Username taken',
+          message: 'This username is already taken'
+        });
+      }
+      updates.username = username.toLowerCase();
+    }
+
+    // Add other fields if provided
+    if (firstName) updates.firstName = firstName;
+    if (lastName) updates.lastName = lastName;
+    if (displayName) updates.displayName = displayName;
+    if (biography !== undefined) updates.biography = biography;
+    if (profilePicture !== undefined) updates.profilePicture = profilePicture;
+
+    // Update user
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      updates,
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    res.json({
+      message: 'Profile updated successfully',
+      user: updatedUser.toPublicJSON()
+    });
+
+  } catch (error) {
+    console.error('Profile update error:', error);
+    res.status(500).json({
+      error: 'Profile update failed',
+      message: 'Failed to update user profile'
+    });
+  }
+});
+
+// @route   PUT /api/auth/change-password
+// @desc    Change user password
+// @access  Private
+router.put('/change-password', authenticate, requireEmailVerification, validatePasswordChange, handleValidationErrors, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    // Verify current password
+    const isCurrentPasswordValid = await req.user.comparePassword(currentPassword);
+    if (!isCurrentPasswordValid) {
+      return res.status(400).json({
+        error: 'Invalid current password',
+        message: 'Current password is incorrect'
+      });
+    }
+
+    // Update password
+    req.user.password = newPassword;
+    await req.user.save();
+
+    res.json({
+      message: 'Password changed successfully'
+    });
+
+  } catch (error) {
+    console.error('Password change error:', error);
+    res.status(500).json({
+      error: 'Password change failed',
+      message: 'Failed to change password'
+    });
+  }
+});
+
+// @route   POST /api/auth/verify-email
+// @desc    Verify email with token
+// @access  Public
+router.post('/verify-email', async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        error: 'Verification token required',
+        message: 'Please provide a verification token'
+      });
+    }
+
+    // Find user by verification token
+    const user = await User.findOne({
+      emailVerificationToken: token,
+      emailVerificationExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        error: 'Invalid verification token',
+        message: 'Verification token is invalid or has expired'
+      });
+    }
+
+    // Mark email as verified
+    user.isEmailVerified = true;
+    user.emailVerificationToken = null;
+    user.emailVerificationExpires = null;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Email verified successfully'
+    });
+
+  } catch (error) {
+    console.error('Email verification error:', error);
+    res.status(500).json({
+      error: 'Email verification failed',
+      message: 'Failed to verify email'
+    });
+  }
+});
+
+// @route   POST /api/auth/resend-verification
+// @desc    Resend verification email
+// @access  Public
+router.post('/resend-verification', authLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        error: 'Email required',
+        message: 'Please provide an email address'
+      });
+    }
+
+    const user = await User.findByEmail(email);
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'No account found with this email address'
+      });
+    }
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({
+        error: 'Email already verified',
+        message: 'This email address is already verified'
+      });
+    }
+
+    // Generate new verification token
+    user.emailVerificationToken = user.generateToken();
+    user.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    await user.save();
+
+    // Send verification email
+    const verificationUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/verify-email?token=${user.emailVerificationToken}`;
+    await sendVerificationEmail(user, verificationUrl);
+
+    res.json({
+      message: 'Verification email sent successfully'
+    });
+
+  } catch (error) {
+    console.error('Resend verification error:', error);
+    res.status(500).json({
+      error: 'Failed to resend verification',
+      message: 'Failed to send verification email'
+    });
+  }
+});
+
+// @route   POST /api/auth/forgot-password
+// @desc    Request password reset
+// @access  Public
+router.post('/forgot-password', authLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        error: 'Email required',
+        message: 'Please provide an email address'
+      });
+    }
+
+    const user = await User.findByEmail(email);
+    if (!user) {
+      // Don't reveal if user exists or not
+      return res.json({
+        message: 'If an account with this email exists, a password reset link has been sent'
+      });
+    }
+
+    // Generate password reset token
+    const resetToken = user.generatePasswordResetToken();
+    await user.save();
+
+    // Send password reset email
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password?token=${resetToken}`;
+    await sendPasswordResetEmail(user, resetUrl);
+
+    res.json({
+      message: 'If an account with this email exists, a password reset link has been sent'
+    });
+
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({
+      error: 'Password reset failed',
+      message: 'Failed to process password reset request'
+    });
+  }
+});
+
+// @route   POST /api/auth/reset-password
+// @desc    Reset password with token
+// @access  Public
+router.post('/reset-password', validatePasswordChange.slice(1), handleValidationErrors, async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        error: 'Reset token required',
+        message: 'Please provide a reset token'
+      });
+    }
+
+    // Find user by reset token
+    const user = await User.findOne({
+      passwordResetToken: token,
+      passwordResetExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        error: 'Invalid reset token',
+        message: 'Reset token is invalid or has expired'
+      });
+    }
+
+    // Update password
+    user.password = newPassword;
+    user.passwordResetToken = null;
+    user.passwordResetExpires = null;
+    await user.save();
+
+    res.json({
+      message: 'Password reset successfully'
+    });
+
+  } catch (error) {
+    console.error('Password reset error:', error);
+    res.status(500).json({
+      error: 'Password reset failed',
+      message: 'Failed to reset password'
+    });
+  }
+});
+
+// @route   GET /api/auth/users
+// @desc    Get all users (admin only)
+// @access  Private/Admin
+router.get('/users', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 10, search = '', userType = '' } = req.query;
+
+    const query = {};
+
+    // Add search filter
+    if (search) {
+      query.$or = [
+        { firstName: { $regex: search, $options: 'i' } },
+        { lastName: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } },
+        { username: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Add user type filter
+    if (userType && ['basic', 'pro', 'admin'].includes(userType)) {
+      query.userType = userType;
+    }
+
+    const users = await User.find(query)
+      .select('-password -emailVerificationToken -passwordResetToken')
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+
+    const total = await User.countDocuments(query);
+
+    res.json({
+      users: users.map(user => user.toPublicJSON()),
+      pagination: {
+        currentPage: parseInt(page),
+        totalPages: Math.ceil(total / limit),
+        totalUsers: total,
+        usersPerPage: parseInt(limit)
+      }
+    });
+
+  } catch (error) {
+    console.error('Get users error:', error);
+    res.status(500).json({
+      error: 'Failed to get users',
+      message: 'Failed to retrieve user list'
+    });
+  }
+});
+
+// @route   DELETE /api/auth/users/:id
+// @desc    Delete user (admin only)
+// @access  Private/Admin
+router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Prevent admin from deleting themselves
+    if (id === req.user._id.toString()) {
+      return res.status(400).json({
+        error: 'Cannot delete own account',
+        message: 'You cannot delete your own admin account'
+      });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User does not exist'
+      });
+    }
+
+    await User.findByIdAndDelete(id);
+
+    res.json({
+      message: 'User deleted successfully'
+    });
+
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({
+      error: 'Failed to delete user',
+      message: 'Failed to delete user account'
+    });
+  }
+});
+
+// @route   PUT /api/auth/users/:id/status
+// @desc    Update user status (admin only)
+// @access  Private/Admin
+router.put('/users/:id/status', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isActive } = req.body;
+
+    // Prevent admin from deactivating themselves
+    if (id === req.user._id.toString() && !isActive) {
+      return res.status(400).json({
+        error: 'Cannot deactivate own account',
+        message: 'You cannot deactivate your own admin account'
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      id,
+      { isActive },
+      { new: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User does not exist'
+      });
+    }
+
+    res.json({
+      message: `User ${isActive ? 'activated' : 'deactivated'} successfully`,
+      user: user.toPublicJSON()
+    });
+
+  } catch (error) {
+    console.error('Update user status error:', error);
+    res.status(500).json({
+      error: 'Failed to update user status',
+      message: 'Failed to update user account status'
+    });
+  }
+});
+
+// @route   GET /api/auth/validate
+// @desc    Validate current token
+// @access  Private
+router.get('/validate', authenticate, async (req, res) => {
+  try {
+    console.log('✅ Token validation successful for user:', req.user.email);
+    res.json({
+      valid: true,
+      user: req.user.toPublicJSON()
+    });
+  } catch (error) {
+    console.error('❌ Token validation error:', error);
+    res.status(401).json({
+      valid: false,
+      error: 'Token validation failed',
+      message: 'Invalid or expired token'
+    });
+  }
+});
+
+module.exports = router;

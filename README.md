@@ -1,17 +1,20 @@
-# Task Dashboard Backend API
+# PopTask Backend API
 
-A production-ready Node.js/Express backend for the Task Dashboard application with MongoDB integration and file upload capabilities.
+A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, JWT authentication, user management, and file upload capabilities.
 
 ## 🚀 Features
 
-- **RESTful API** for task and project management
+- **RESTful API** for task, project, and user management
+- **JWT Authentication** with refresh tokens and email verification
+- **User Management** with registration, login, password reset
 - **MongoDB Integration** with Mongoose ODM
 - **File Upload System** with GridFS storage
 - **CORS Configuration** for cross-origin requests
 - **Security Headers** with Helmet.js
+- **Rate Limiting** on authentication endpoints
 - **Health Monitoring** with detailed status endpoints
 - **Production Logging** with Morgan
-- **Docker Support** with multi-stage builds
+- **Input Validation** with express-validator
 - **Environment Configuration** for flexible deployment
 
 ## 📋 Prerequisites
@@ -77,7 +80,7 @@ npm start
 npm ci --only=production
 
 # Start with PM2
-pm2 start server.js --name "task-dashboard-backend"
+pm2 start server.js --name "poptask-backend"
 
 # Or start directly
 npm start
@@ -88,14 +91,14 @@ npm start
 ### Build and Run
 ```bash
 # Build the image
-docker build -t task-dashboard-backend .
+docker build -t poptask-backend .
 
 # Run with environment file
 docker run -d \
-  --name task-dashboard-backend \
+  --name poptask-backend \
   -p 3001:3001 \
   --env-file .env \
-  task-dashboard-backend
+  poptask-backend
 ```
 
 ### Docker Compose
@@ -114,6 +117,18 @@ docker-compose down
 
 ### Health Check
 - `GET /api/health` - Server and database status
+
+### Authentication
+- `POST /api/auth/register` - User registration
+- `POST /api/auth/login` - User login
+- `POST /api/auth/logout` - User logout
+- `POST /api/auth/refresh` - Refresh JWT token
+- `POST /api/auth/verify-email` - Email verification
+- `POST /api/auth/forgot-password` - Password reset request
+- `POST /api/auth/reset-password` - Password reset
+- `GET /api/auth/profile` - Get user profile
+- `PUT /api/auth/profile` - Update user profile
+- `PUT /api/auth/change-password` - Change password
 
 ### Tasks
 - `GET /api/tasks` - Get all tasks (with filtering)
@@ -145,6 +160,29 @@ docker-compose down
 
 ## 📊 Data Models
 
+### User Schema
+```javascript
+{
+  email: String (required, unique),
+  username: String (required, unique),
+  password: String (hashed),
+  firstName: String (required),
+  lastName: String (required),
+  displayName: String (required),
+  biography: String,
+  isEmailVerified: Boolean (default: false),
+  emailVerificationToken: String,
+  passwordResetToken: String,
+  passwordResetExpires: Date,
+  isLocked: Boolean (default: false),
+  failedLoginAttempts: Number (default: 0),
+  lockUntil: Date,
+  role: String (enum: ['user', 'admin'], default: 'user'),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
 ### Task Schema
 ```javascript
 {
@@ -154,6 +192,7 @@ docker-compose down
   project: String,
   tags: [String] (max 3),
   completed: Boolean (default: false),
+  userId: ObjectId (ref: 'User'),
   attachments: [{
     filename: String,
     originalName: String,
@@ -174,6 +213,7 @@ docker-compose down
   name: String (required),
   description: String,
   color: String,
+  userId: ObjectId (ref: 'User'),
   createdAt: Date
 }
 ```
@@ -181,9 +221,15 @@ docker-compose down
 ## 🔒 Security Features
 
 ### Implemented Security
+- **JWT Authentication** - Secure token-based authentication
+- **Password Hashing** - bcryptjs for password security
+- **Email Verification** - Required email verification for new accounts
+- **Password Reset** - Secure password reset via email
+- **Account Locking** - Automatic account locking after failed attempts
+- **Rate Limiting** - Protection against brute force attacks
 - **Helmet.js** - Security headers
 - **CORS** - Cross-origin resource sharing
-- **Input Validation** - Request sanitization
+- **Input Validation** - Request sanitization with express-validator
 - **File Upload Limits** - Size and type restrictions
 - **Error Handling** - No sensitive data exposure
 
@@ -194,117 +240,138 @@ docker-compose down
 - [x] Implement security headers
 - [x] Add input validation
 - [x] Secure file uploads
-- [ ] Add rate limiting
-- [ ] Implement authentication
+- [x] Add rate limiting
+- [x] Implement authentication
+- [x] Add email verification
+- [x] Add password reset functionality
+- [x] Add account locking
 - [ ] Add request logging
-
-## 📈 Monitoring & Health
-
-### Health Check Response
-```json
-{
-  "status": "OK",
-  "message": "Task Dashboard Backend is running",
-  "database": "connected",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 3600,
-  "version": "1.0.0"
-}
-```
-
-### Logging
-- **HTTP Requests**: Morgan combined format
-- **Errors**: Console and file logging
-- **Database**: Connection status monitoring
+- [ ] Add API documentation
 
 ## 🧪 Testing
 
 ### Run Tests
 ```bash
-# Unit tests
+# Run all tests
 npm test
 
-# Integration tests
-npm run test:integration
+# Run tests in watch mode
+npm run test:watch
 
-# Coverage report
+# Run tests with coverage
 npm run test:coverage
 ```
 
-### API Testing
-```bash
-# Test health endpoint
-curl http://localhost:3001/api/health
+### Test Coverage
+- Unit tests for models
+- Integration tests for routes
+- Authentication tests
+- File upload tests
 
-# Test task creation
-curl -X POST http://localhost:3001/api/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Test Task","project":"general"}'
+## 📈 Monitoring & Logging
+
+### Health Checks
+- Database connection status
+- Server uptime
+- Memory usage
+- Response times
+
+### Logging
+- HTTP request logging with Morgan
+- Error logging to console
+- Production: Configure external logging service
+
+## 🔧 Development Scripts
+
+### Available Scripts
+```bash
+npm start              # Start production server
+npm run dev            # Start development server with nodemon
+npm test               # Run tests
+npm run test:watch     # Run tests in watch mode
+npm run test:coverage  # Run tests with coverage
+npm run lint           # Run ESLint
+npm run lint:fix       # Fix ESLint issues
+npm run format         # Format code with Prettier
+npm run seed           # Seed database with test data
+npm run health         # Check server health
 ```
 
-## 🔄 Database Management
+## 🗄️ Database Management
 
-### Backup
+### Seeding
 ```bash
-# MongoDB backup
-mongodump --uri="mongodb://localhost:27017/taskmanager" --out=./backup
-
-# Restore
-mongorestore --uri="mongodb://localhost:27017/taskmanager" ./backup
-```
-
-### Migration
-```bash
-# Run database migrations
-npm run migrate
-
-# Seed initial data
+# Seed database with test data
 npm run seed
 ```
 
-## 🆘 Troubleshooting
-
-### Common Issues
-
-#### Connection Refused
+### Backup & Restore
 ```bash
-# Check if MongoDB is running
-mongosh --eval "db.adminCommand('ping')"
+# Backup database
+npm run backup
 
-# Check server logs
-pm2 logs task-dashboard-backend
+# Restore database
+npm run restore
 ```
 
-#### CORS Errors
-- Verify `ALLOWED_ORIGINS` in environment
-- Check frontend URL configuration
-- Ensure HTTPS in production
+## 🚀 Deployment
 
-#### File Upload Issues
-- Check `MAX_FILE_SIZE` setting
-- Verify MongoDB connection
-- Check available disk space
+### Environment Setup
+1. Set `NODE_ENV=production`
+2. Configure MongoDB connection string
+3. Set CORS origins
+4. Configure JWT secrets
+5. Set up email service credentials
 
-### Debug Mode
-```bash
-# Enable debug logging
-DEBUG=* npm start
+### Platform Deployment
+- **Render.com**: Web Service deployment
+- **Vercel**: Serverless deployment
+- **Railway**: Container deployment
+- **Heroku**: Container deployment
 
-# Check environment variables
-node -e "console.log(process.env)"
+See the main [DEPLOYMENT.md](../DEPLOYMENT.md) for detailed instructions.
+
+## 📚 API Documentation
+
+### Authentication Flow
+1. User registers with email/password
+2. Verification email sent automatically
+3. User verifies email
+4. User can login and receive JWT tokens
+5. Refresh tokens used for session management
+
+### Error Responses
+All endpoints return consistent error responses:
+```javascript
+{
+  error: "Error Type",
+  message: "User-friendly error message",
+  details: [] // Optional validation details
+}
 ```
 
-## 📄 License
-
-MIT License - see LICENSE file for details
+### Success Responses
+```javascript
+{
+  message: "Success message",
+  data: {}, // Response data
+  token: "jwt-token", // For auth endpoints
+  refreshToken: "refresh-token" // For auth endpoints
+}
+```
 
 ## 🤝 Contributing
 
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Add tests
-5. Submit a pull request
+4. Add tests for new functionality
+5. Ensure all tests pass
+6. Submit a pull request
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
 
 ---
 

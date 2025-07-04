@@ -1,0 +1,172 @@
+const { Resend } = require('resend');
+
+// Initialize Resend client
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+// Email verification template
+const createVerificationEmail = (user, verificationUrl) => {
+  return {
+    subject: 'Verify Your PopTask Account',
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Verify Your PopTask Account</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #3182ce; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #3182ce; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Welcome to PopTask!</h1>
+          </div>
+          <div class="content">
+            <h2>Hi ${user.firstName},</h2>
+            <p>Thank you for creating your PopTask account! To get started, please verify your email address by clicking the button below:</p>
+
+            <a href="${verificationUrl}" class="button">Verify Email Address</a>
+
+            <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; color: #666;">${verificationUrl}</p>
+
+            <p>This verification link will expire in 24 hours.</p>
+
+            <p>If you didn't create a PopTask account, you can safely ignore this email.</p>
+          </div>
+          <div class="footer">
+            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>This email was sent to ${user.email}</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      Welcome to PopTask!
+
+      Hi ${user.firstName},
+
+      Thank you for creating your PopTask account! To get started, please verify your email address by visiting this link:
+
+      ${verificationUrl}
+
+      This verification link will expire in 24 hours.
+
+      If you didn't create a PopTask account, you can safely ignore this email.
+
+      © 2024 PopTask. All rights reserved.
+    `
+  };
+};
+
+// Password reset template
+const createPasswordResetEmail = (user, resetUrl) => {
+  return {
+    subject: 'Reset Your PopTask Password',
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Reset Your PopTask Password</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #e53e3e; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #e53e3e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Password Reset Request</h1>
+          </div>
+          <div class="content">
+            <h2>Hi ${user.firstName},</h2>
+            <p>We received a request to reset your PopTask password. Click the button below to create a new password:</p>
+
+            <a href="${resetUrl}" class="button">Reset Password</a>
+
+            <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; color: #666;">${resetUrl}</p>
+
+            <p>This reset link will expire in 1 hour.</p>
+
+            <p>If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.</p>
+          </div>
+          <div class="footer">
+            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>This email was sent to ${user.email}</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      Password Reset Request
+
+      Hi ${user.firstName},
+
+      We received a request to reset your PopTask password. Visit this link to create a new password:
+
+      ${resetUrl}
+
+      This reset link will expire in 1 hour.
+
+      If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.
+
+      © 2024 PopTask. All rights reserved.
+    `
+  };
+};
+
+// Send email function using Resend
+const sendEmail = async (to, subject, html, text) => {
+  try {
+    const from = process.env.RESEND_FROM || 'noreply@poptask.me';
+    const response = await resend.emails.send({
+      from,
+      to,
+      subject,
+      html,
+      text
+    });
+    if (response.error) {
+      console.error('❌ Email sending failed:', response.error);
+      throw new Error('Failed to send email');
+    }
+    console.log('📧 Email sent successfully:', response.id);
+    return response;
+  } catch (error) {
+    console.error('❌ Email sending failed:', error.message);
+    throw new Error('Failed to send email');
+  }
+};
+
+// Send verification email
+const sendVerificationEmail = async (user, verificationUrl) => {
+  const emailContent = createVerificationEmail(user, verificationUrl);
+  return await sendEmail(user.email, emailContent.subject, emailContent.html, emailContent.text);
+};
+
+// Send password reset email
+const sendPasswordResetEmail = async (user, resetUrl) => {
+  const emailContent = createPasswordResetEmail(user, resetUrl);
+  return await sendEmail(user.email, emailContent.subject, emailContent.html, emailContent.text);
+};
+
+module.exports = {
+  sendVerificationEmail,
+  sendPasswordResetEmail
+};

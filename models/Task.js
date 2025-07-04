@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 
 const taskSchema = new mongoose.Schema({
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
   title: {
     type: String,
     required: true,
@@ -100,6 +105,7 @@ const taskSchema = new mongoose.Schema({
 });
 
 // Index for better query performance
+taskSchema.index({ userId: 1 });
 taskSchema.index({ title: 1 });
 taskSchema.index({ project: 1 });
 taskSchema.index({ completed: 1 });

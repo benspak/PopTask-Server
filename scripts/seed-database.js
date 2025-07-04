@@ -3,6 +3,7 @@ require('dotenv').config();
 
 const Task = require('../models/Task');
 const Project = require('../models/Project');
+const User = require('../models/User');
 
 // Sample projects data
 const sampleProjects = [
@@ -38,7 +39,7 @@ const sampleTasks = [
   {
     title: 'Review analytics report',
     description: 'Analyze weekly performance metrics, identify key trends, and prepare insights for the marketing team. Focus on conversion rates, user engagement, and ROI across all campaigns.',
-    dueDate: new Date().toISOString().split('T')[0],
+    dueDate: '2025-07-07', // Monday
     project: 'marketing',
     tags: ['analytics', 'reporting'],
     completed: false
@@ -46,7 +47,7 @@ const sampleTasks = [
   {
     title: 'Prepare presentation slides',
     description: 'Create compelling presentation materials for the quarterly business review. Include data visualizations, key achievements, and strategic recommendations for stakeholders.',
-    dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    dueDate: '2025-07-08', // Tuesday
     project: 'marketing',
     tags: ['presentation', 'Q4'],
     completed: true
@@ -54,7 +55,7 @@ const sampleTasks = [
   {
     title: 'Update campaign strategy',
     description: 'Revise digital marketing campaign approach based on recent performance data. Optimize targeting parameters, adjust budget allocation, and refine messaging for better engagement.',
-    dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    dueDate: '2025-07-09', // Wednesday
     project: 'marketing',
     tags: ['campaign', 'strategy'],
     completed: false
@@ -62,7 +63,7 @@ const sampleTasks = [
   {
     title: 'Conduct user interviews',
     description: 'Schedule and conduct user research interviews to gather feedback on product features. Document insights, pain points, and improvement suggestions for the development team.',
-    dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    dueDate: '2025-07-10', // Thursday
     project: 'techdev',
     tags: ['research', 'user-feedback'],
     completed: false
@@ -70,7 +71,7 @@ const sampleTasks = [
   {
     title: 'Organize team meeting',
     description: 'Coordinate weekly team sync meeting, prepare agenda items, and ensure all team members have necessary materials. Focus on project updates and collaborative problem-solving.',
-    dueDate: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    dueDate: '2025-07-11', // Friday
     project: 'techdev',
     tags: ['meeting', 'coordination'],
     completed: true
@@ -78,7 +79,7 @@ const sampleTasks = [
   {
     title: 'Review email inbox',
     description: 'Go through pending emails, respond to urgent messages, and organize important communications. Flag items that require follow-up action.',
-    dueDate: new Date().toISOString().split('T')[0],
+    dueDate: '2025-07-12', // Saturday
     project: 'general',
     tags: ['email', 'communication'],
     completed: false
@@ -86,7 +87,7 @@ const sampleTasks = [
   {
     title: 'Update personal calendar',
     description: 'Review and update personal schedule, add important deadlines, and block time for focused work sessions. Ensure all commitments are properly scheduled.',
-    dueDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    dueDate: '2025-07-13', // Sunday
     project: 'general',
     tags: ['planning', 'organization'],
     completed: false
@@ -94,7 +95,7 @@ const sampleTasks = [
   {
     title: 'Backup important files',
     description: 'Create backup copies of important documents and project files. Ensure all critical data is safely stored in cloud storage or external drives.',
-    dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    dueDate: '2025-07-14', // Next Monday
     project: 'general',
     tags: ['backup', 'maintenance'],
     completed: true
@@ -126,12 +127,42 @@ const seedDatabase = async () => {
     await Project.deleteMany({});
     console.log('🗑️ Cleared existing data');
 
+    // Create or get test user
+    let testUser = await User.findByEmail('test@example.com');
+    if (!testUser) {
+      testUser = new User({
+        email: 'test@example.com',
+        password: 'TestPassword123!',
+        firstName: 'Test',
+        lastName: 'User',
+        displayName: 'Test User',
+        username: 'testuser',
+        isEmailVerified: true
+      });
+      await testUser.save();
+      console.log('✅ Created test user');
+    } else {
+      console.log('✅ Using existing test user');
+    }
+
+    // Add userId to all sample projects
+    const projectsWithUserId = sampleProjects.map(project => ({
+      ...project,
+      userId: testUser._id
+    }));
+
     // Seed projects
-    const createdProjects = await Project.insertMany(sampleProjects);
+    const createdProjects = await Project.insertMany(projectsWithUserId);
     console.log(`✅ Created ${createdProjects.length} projects`);
 
+    // Add userId to all sample tasks
+    const tasksWithUserId = sampleTasks.map(task => ({
+      ...task,
+      userId: testUser._id
+    }));
+
     // Seed tasks
-    const createdTasks = await Task.insertMany(sampleTasks);
+    const createdTasks = await Task.insertMany(tasksWithUserId);
     console.log(`✅ Created ${createdTasks.length} tasks`);
 
     console.log('🎉 Database seeding completed successfully!');

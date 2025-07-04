@@ -9,6 +9,8 @@ require('dotenv').config();
 const taskRoutes = require('./routes/tasks');
 const projectRoutes = require('./routes/projects');
 const uploadRoutes = require('./routes/uploads');
+const healthRoutes = require('./routes/health');
+const authRoutes = require('./routes/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -80,28 +82,8 @@ app.use(bodyParser.urlencoded({ extended: true }));
 app.use('/api/tasks', taskRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/uploads', uploadRoutes);
-
-// Health check endpoint
-app.get('/api/health', async (req, res) => {
-  try {
-    const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
-    res.json({
-      status: 'OK',
-      message: 'Task Dashboard Backend is running',
-      database: dbStatus,
-      timestamp: new Date().toISOString()
-    });
-  } catch (error) {
-    console.error('Health check error:', error.message);
-    res.status(500).json({
-      status: 'ERROR',
-      message: 'Health check failed',
-      error: process.env.NODE_ENV === 'production'
-        ? 'Service temporarily unavailable'
-        : error.message
-    });
-  }
-});
+app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

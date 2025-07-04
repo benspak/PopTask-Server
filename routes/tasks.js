@@ -2,6 +2,10 @@ const express = require('express');
 const Task = require('../models/Task');
 const { generateShareToken, generateShareUrl, isValidSharePermission } = require('../utils/shareUtils');
 const router = express.Router();
+const { authenticate, requireOwnership } = require('../middleware/auth');
+
+// Apply authentication middleware to all routes
+router.use(authenticate);
 
 // Utility function to handle errors consistently
 const handleError = (error, res, operation = 'operation') => {
@@ -48,7 +52,7 @@ const handleError = (error, res, operation = 'operation') => {
 router.get('/', async (req, res) => {
   try {
     const { project, tag, completed, search } = req.query;
-    let query = {};
+    let query = { userId: req.user._id }; // Only get tasks owned by the authenticated user
 
     // Filter by project
     if (project) {
@@ -86,18 +90,11 @@ router.get('/', async (req, res) => {
 });
 
 // Get task by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireOwnership(Task), async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Task not found'
-      });
-    }
     res.json({
       success: true,
-      data: task
+      data: req.resource
     });
   } catch (error) {
     handleError(error, res, 'fetching task');
@@ -117,6 +114,7 @@ router.post('/', async (req, res) => {
     }
 
     const newTask = new Task({
+      userId: req.user._id, // Set the task owner
       title,
       description: description || '',
       dueDate: dueDate || new Date().toISOString().split('T')[0],
@@ -138,18 +136,12 @@ router.post('/', async (req, res) => {
 });
 
 // Update task
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireOwnership(Task), async (req, res) => {
   try {
     const { title, description, dueDate, project, tags, completed } = req.body;
 
-    // Find the task first to preserve existing fields like fileAttachments
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Task not found'
-      });
-    }
+    // Use the task from middleware
+    const task = req.resource;
 
     // Filter out old file attachments that don't have the required data field
     if (task.fileAttachments && task.fileAttachments.length > 0) {
@@ -177,16 +169,9 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete task
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireOwnership(Task), async (req, res) => {
   try {
     const deletedTask = await Task.findByIdAndDelete(req.params.id);
-
-    if (!deletedTask) {
-      return res.status(404).json({
-        success: false,
-        error: 'Task not found'
-      });
-    }
 
     res.json({
       success: true,
@@ -199,15 +184,9 @@ router.delete('/:id', async (req, res) => {
 });
 
 // Toggle task completion
-router.patch('/:id/toggle', async (req, res) => {
+router.patch('/:id/toggle', requireOwnership(Task), async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Task not found'
-      });
-    }
+    const task = req.resource;
 
     // Filter out old file attachments that don't have the required data field
     if (task.fileAttachments && task.fileAttachments.length > 0) {
@@ -228,7 +207,7 @@ router.patch('/:id/toggle', async (req, res) => {
 });
 
 // Create share link for task
-router.post('/:id/share', async (req, res) => {
+router.post('/:id/share', requireOwnership(Task), async (req, res) => {
   try {
     const { permission = 'readonly' } = req.body;
 
@@ -239,13 +218,7 @@ router.post('/:id/share', async (req, res) => {
       });
     }
 
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Task not found'
-      });
-    }
+    const task = req.resource;
 
     // Generate new share token if not already shared
     if (!task.shareToken) {
@@ -374,15 +347,9 @@ router.put('/shared/:token', async (req, res) => {
 });
 
 // Disable sharing for task
-router.delete('/:id/share', async (req, res) => {
+router.delete('/:id/share', requireOwnership(Task), async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        error: 'Task not found'
-      });
-    }
+    const task = req.resource;
 
     task.shareToken = null;
     task.sharePermission = 'readonly';

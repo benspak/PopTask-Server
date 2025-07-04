@@ -1,10 +1,14 @@
 const mongoose = require('mongoose');
 
 const projectSchema = new mongoose.Schema({
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
   name: {
     type: String,
     required: true,
-    unique: true,
     trim: true
   },
   description: {
@@ -57,8 +61,11 @@ const projectSchema = new mongoose.Schema({
 });
 
 // Index for better query performance
+projectSchema.index({ userId: 1 });
 projectSchema.index({ name: 1 });
 projectSchema.index({ active: 1 });
 projectSchema.index({ shareToken: 1 });
+// Compound index to ensure name uniqueness per user
+projectSchema.index({ userId: 1, name: 1 }, { unique: true });
 
 module.exports = mongoose.model('Project', projectSchema);

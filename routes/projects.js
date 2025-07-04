@@ -1,7 +1,11 @@
 const express = require('express');
 const Project = require('../models/Project');
 const { generateShareToken, generateShareUrl, isValidSharePermission } = require('../utils/shareUtils');
+const { authenticate, requireOwnership } = require('../middleware/auth');
 const router = express.Router();
+
+// Apply authentication middleware to all routes
+router.use(authenticate);
 
 // Utility function to handle errors consistently
 const handleError = (error, res, operation = 'operation') => {
@@ -47,7 +51,7 @@ const handleError = (error, res, operation = 'operation') => {
 // Get all projects
 router.get('/', async (req, res) => {
   try {
-    const projects = await Project.find({ active: true }).sort({ name: 1 });
+    const projects = await Project.find({ userId: req.user._id, active: true }).sort({ name: 1 });
     res.json({
       success: true,
       data: projects,
@@ -59,18 +63,11 @@ router.get('/', async (req, res) => {
 });
 
 // Get project by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireOwnership(Project), async (req, res) => {
   try {
-    const project = await Project.findById(req.params.id);
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        error: 'Project not found'
-      });
-    }
     res.json({
       success: true,
-      data: project
+      data: req.resource
     });
   } catch (error) {
     handleError(error, res, 'fetching project');
@@ -89,8 +86,8 @@ router.post('/', async (req, res) => {
       });
     }
 
-    // Check if project already exists
-    const existingProject = await Project.findOne({ name: name });
+    // Check if project already exists for this user
+    const existingProject = await Project.findOne({ userId: req.user._id, name: name });
     if (existingProject) {
       return res.status(400).json({
         success: false,
@@ -99,6 +96,7 @@ router.post('/', async (req, res) => {
     }
 
     const newProject = new Project({
+      userId: req.user._id, // Set the project owner
       name: name,
       description: description || '',
       color: color || '#3182CE'
@@ -117,26 +115,18 @@ router.post('/', async (req, res) => {
 });
 
 // Update project
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireOwnership(Project), async (req, res) => {
   try {
     const { name, description, color } = req.body;
 
-    const updatedProject = await Project.findByIdAndUpdate(
-      req.params.id,
-      {
-        name: name,
-        description: description,
-        color: color
-      },
-      { new: true, runValidators: true }
-    );
+    const project = req.resource;
 
-    if (!updatedProject) {
-      return res.status(404).json({
-        success: false,
-        error: 'Project not found'
-      });
-    }
+    // Update only the fields that are provided
+    if (name !== undefined) project.name = name;
+    if (description !== undefined) project.description = description;
+    if (color !== undefined) project.color = color;
+
+    const updatedProject = await project.save();
 
     res.json({
       success: true,
@@ -149,16 +139,9 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete project
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireOwnership(Project), async (req, res) => {
   try {
     const deletedProject = await Project.findByIdAndDelete(req.params.id);
-
-    if (!deletedProject) {
-      return res.status(404).json({
-        success: false,
-        error: 'Project not found'
-      });
-    }
 
     res.json({
       success: true,
@@ -171,7 +154,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 // Create share link for project
-router.post('/:id/share', async (req, res) => {
+router.post('/:id/share', requireOwnership(Project), async (req, res) => {
   try {
     const { permission = 'readonly' } = req.body;
 
@@ -182,13 +165,7 @@ router.post('/:id/share', async (req, res) => {
       });
     }
 
-    const project = await Project.findById(req.params.id);
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        error: 'Project not found'
-      });
-    }
+    const project = req.resource;
 
     // Generate new share token if not already shared
     if (!project.shareToken) {
@@ -314,15 +291,9 @@ router.put('/shared/:token', async (req, res) => {
 });
 
 // Disable sharing for project
-router.delete('/:id/share', async (req, res) => {
+router.delete('/:id/share', requireOwnership(Project), async (req, res) => {
   try {
-    const project = await Project.findById(req.params.id);
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        error: 'Project not found'
-      });
-    }
+    const project = req.resource;
 
     project.shareToken = null;
     project.sharePermission = 'readonly';
