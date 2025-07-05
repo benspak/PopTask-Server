@@ -1,13 +1,13 @@
 # PopTask Backend API
 
-A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, and collaboration tools.
+A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, collaboration tools, and shared content management.
 
 ## 💰 Business Value
 
 **Target Market**: SaaS productivity platform serving SMBs and freelancers
 **Revenue Potential**: $20M+ ARR by 2050 through scalable subscription model
 **Value Delivered**: 10x ROI through time savings and team collaboration
-**Key Features**: User authentication, task sharing, project management, file storage, time tracking, collaboration
+**Key Features**: User authentication, task sharing, project management, file storage, time tracking, collaboration, shared content management
 
 ## 🚀 Features
 
@@ -21,6 +21,7 @@ A production-ready Node.js/Express backend for the PopTask application with Mong
 - **Time Tracking** with start/stop timer, session history, and statistics
 - **User Limits** with Basic (10 tasks/3 projects) and Pro (unlimited) tiers
 - **Collaboration Features** with username-based sharing and public links
+- **Shared Project Task Creation** allowing users to add tasks to shared projects
 - **CORS Configuration** for cross-origin requests
 - **Security Headers** with Helmet.js
 - **Rate Limiting** on authentication endpoints
@@ -71,6 +72,15 @@ EMAIL_PORT=587
 EMAIL_USER=your-email@gmail.com
 EMAIL_PASS=your-app-password
 EMAIL_FROM=PopTask <noreply@poptask.me>
+
+# Email Configuration
+RESEND_API_KEY=your-resend-api-key-here
+RESEND_FROM=noreply@poptask.me
+
+# Stripe Configuration
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
+STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
 ```
 
 #### Optional Variables
@@ -485,3 +495,62 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 **Built with ❤️ for productive task management**
 
 *PopTask Backend - Powering productivity since 2025*
+
+## Email Features
+
+The application sends several types of emails using Resend:
+
+- **Email Verification**: Sent when users register
+- **Password Reset**: Sent when users request password reset
+- **Shared Access**: Sent when users share tasks/projects
+- **Feedback**: Sent when users submit feedback
+- **Pro Welcome**: Sent when users upgrade to pro membership
+
+### Pro Welcome Email
+
+When a user upgrades to PopTask Pro, they automatically receive a welcome email that includes:
+
+- Congratulations message
+- Overview of pro features (unlimited tasks, team collaboration, priority support)
+- Link to start using unlimited features
+- Contact information for support
+
+The email is triggered automatically in the following scenarios:
+- Successful Stripe payment completion
+- Subscription creation
+- Subscription status updates to active
+- Manual session verification
+
+## Testing Email Features
+
+### Test Pro Welcome Email
+
+```bash
+# Test with a sample user
+node scripts/test-pro-welcome-email.js
+
+# Upgrade a specific user to pro and send welcome email
+node scripts/upgrade-user-to-pro.js user@example.com
+```
+
+## API Endpoints
+
+### Payments
+- `POST /api/payments/create-link` - Create Stripe payment link
+- `POST /api/payments/webhook` - Handle Stripe webhooks
+- `GET /api/payments/verify-session/:sessionId` - Verify payment session
+
+### Tasks & Projects
+- `GET /api/tasks` - Get user's tasks
+- `POST /api/tasks` - Create new task
+- `PUT /api/tasks/:id` - Update task
+- `DELETE /api/tasks/:id` - Delete task
+- `GET /api/projects` - Get user's projects
+- `POST /api/projects` - Create new project
+- `PUT /api/projects/:id` - Update project
+- `DELETE /api/projects/:id` - Delete project
+
+### Sharing
+- `POST /api/tasks/:id/share` - Share task with user
+- `POST /api/projects/:id/share` - Share project with user
+- `GET /api/shared-content` - Get shared content

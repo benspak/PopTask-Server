@@ -293,9 +293,124 @@ const sendFeedbackEmail = async (feedbackData) => {
   return await sendEmail(recipientEmail, emailContent.subject, emailContent.html, emailContent.text);
 };
 
+// Pro member welcome template
+const createProWelcomeEmail = (user) => {
+  return {
+    subject: 'Welcome to PopTask Pro! 🎉',
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Welcome to PopTask Pro!</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; font-weight: bold; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+          .feature { background: white; padding: 15px; margin: 10px 0; border-radius: 6px; border-left: 4px solid #667eea; }
+          .star { color: #ffd700; font-size: 20px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>🎉 Welcome to PopTask Pro!</h1>
+            <p style="font-size: 18px; margin-top: 10px;">You're now part of an elite group of productivity champions!</p>
+          </div>
+          <div class="content">
+            <h2>Hi ${user.firstName},</h2>
+            <p>Congratulations on upgrading to PopTask Pro! You've just unlocked unlimited productivity potential. Here's what you now have access to:</p>
+
+            <div class="feature">
+              <h3 style="margin-top: 0;">✨ Unlimited Everything</h3>
+              <p>Create unlimited tasks and projects without any restrictions.</p>
+            </div>
+
+            <div class="feature">
+              <h3 style="margin-top: 0;">👥 Team Collaboration</h3>
+              <p>Invite up to 5 team members to collaborate on your projects.</p>
+            </div>
+
+            <div class="feature">
+              <h3 style="margin-top: 0;">🚀 Priority Support</h3>
+              <p>Get faster responses and dedicated support when you need help.</p>
+            </div>
+
+            <div class="feature">
+              <h3 style="margin-top: 0;">📊 Advanced Analytics</h3>
+              <p>Track your productivity trends and optimize your workflow.</p>
+            </div>
+
+            <a href="${process.env.FRONTEND_URL}/dashboard" class="button">Start Creating Unlimited Tasks</a>
+
+            <p style="margin-top: 30px; font-weight: bold; color: #667eea;">Your investment in productivity will pay for itself many times over!</p>
+
+            <p>If you have any questions or need help getting started, just reply to this email. We're here to help you succeed!</p>
+
+            <p>Happy tasking,<br>The PopTask Team</p>
+          </div>
+          <div class="footer">
+            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>This email was sent to ${user.email}</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      Welcome to PopTask Pro! 🎉
+
+      Hi ${user.firstName},
+
+      Congratulations on upgrading to PopTask Pro! You've just unlocked unlimited productivity potential.
+
+      Here's what you now have access to:
+
+      ✨ Unlimited Everything
+      Create unlimited tasks and projects without any restrictions.
+
+      👥 Team Collaboration
+      Invite up to 5 team members to collaborate on your projects.
+
+      🚀 Priority Support
+      Get faster responses and dedicated support when you need help.
+
+      📊 Advanced Analytics
+      Track your productivity trends and optimize your workflow.
+
+      Start creating unlimited tasks: ${process.env.FRONTEND_URL}/dashboard
+
+      Your investment in productivity will pay for itself many times over!
+
+      If you have any questions or need help getting started, just reply to this email. We're here to help you succeed!
+
+      Happy tasking,
+      The PopTask Team
+
+      © 2024 PopTask. All rights reserved.
+      This email was sent to ${user.email}
+    `
+  };
+};
+
+const sendProWelcomeEmail = async (user) => {
+  try {
+    const emailData = createProWelcomeEmail(user);
+    return await sendEmail(user.email, emailData.subject, emailData.html, emailData.text);
+  } catch (error) {
+    console.error('❌ Failed to send pro welcome email:', error);
+    throw error;
+  }
+};
+
 module.exports = {
   sendVerificationEmail,
   sendPasswordResetEmail,
   sendSharedAccessEmail,
-  sendFeedbackEmail
+  sendFeedbackEmail,
+  sendProWelcomeEmail
 };

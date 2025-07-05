@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const stripeService = require('../services/stripeService');
 const { authenticate } = require('../middleware/auth');
 const User = require('../models/User');
+const { sendProWelcomeEmail } = require('../services/emailService');
 
 const router = express.Router();
 
@@ -113,6 +114,15 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
               user.userType = 'pro';
               await user.save();
               console.log(`User ${user.email} upgraded to pro`);
+
+              // Send welcome email to new pro member
+              try {
+                await sendProWelcomeEmail(user);
+                console.log(`Welcome email sent to ${user.email}`);
+              } catch (emailError) {
+                console.error('Failed to send pro welcome email:', emailError);
+                // Don't fail the webhook if email fails
+              }
             }
           } catch (error) {
             console.error('Error updating user to pro:', error);
@@ -144,6 +154,15 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
                 user.userType = 'pro';
                 await user.save();
                 console.log(`User ${user.email} upgraded to pro via subscription`);
+
+                // Send welcome email to new pro member
+                try {
+                  await sendProWelcomeEmail(user);
+                  console.log(`Welcome email sent to ${user.email}`);
+                } catch (emailError) {
+                  console.error('Failed to send pro welcome email:', emailError);
+                  // Don't fail the webhook if email fails
+                }
               }
             }
           } catch (error) {
@@ -167,6 +186,15 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
                   user.userType = 'pro';
                   await user.save();
                   console.log(`User ${user.email} upgraded to pro via subscription update`);
+
+                  // Send welcome email to new pro member
+                  try {
+                    await sendProWelcomeEmail(user);
+                    console.log(`Welcome email sent to ${user.email}`);
+                  } catch (emailError) {
+                    console.error('Failed to send pro welcome email:', emailError);
+                    // Don't fail the webhook if email fails
+                  }
                 } else if (updatedSubscription.status === 'canceled' && user.userType === 'pro') {
                   user.userType = 'basic';
                   await user.save();
@@ -233,6 +261,15 @@ router.get('/verify-session/:sessionId', authenticate, async (req, res) => {
             user.userType = 'pro';
             await user.save();
             console.log(`User ${user.email} upgraded to pro via session verification`);
+
+            // Send welcome email to new pro member
+            try {
+              await sendProWelcomeEmail(user);
+              console.log(`Welcome email sent to ${user.email}`);
+            } catch (emailError) {
+              console.error('Failed to send pro welcome email:', emailError);
+              // Don't fail the verification if email fails
+            }
           }
         } catch (error) {
           console.error('Error updating user to pro via session verification:', error);
