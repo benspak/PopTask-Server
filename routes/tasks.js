@@ -1,7 +1,7 @@
 const express = require('express');
 const Task = require('../models/Task');
 const User = require('../models/User');
-const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeUsernames } = require('../utils/shareUtils');
+const { generateShareToken, generateShareUrl, isValidSharePermission, validateAndNormalizeUsernames, checkSharingLimits } = require('../utils/shareUtils');
 const router = express.Router();
 const { authenticate, requireOwnership, requireOwnershipOrUsernameAccess, requireSharedAuth, optionalSharedAuth, checkUsernameAccess } = require('../middleware/auth');
 const emailService = require('../services/emailService');
@@ -159,10 +159,10 @@ router.get('/shared', authenticate, async (req, res) => {
     const transformedTasks = sharedTasks.map(task => ({
       ...task.toObject(),
       owner: {
-        firstName: task.userId.firstName,
-        lastName: task.userId.lastName,
-        email: task.userId.email,
-        username: task.userId.username
+        firstName: task.userId?.firstName || 'Unknown',
+        lastName: task.userId?.lastName || '',
+        email: task.userId?.email || '',
+        username: task.userId?.username || ''
       },
       isSharedWithMe: true
     }));
@@ -202,6 +202,39 @@ router.get('/limits', authenticate, async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'fetching task limits');
+  }
+});
+
+// Get sharing limits information
+router.get('/sharing-limits', authenticate, async (req, res) => {
+  try {
+    const userType = req.user.userType || 'basic';
+    const sharingLimits = {
+      basic: 3,
+      pro: Infinity,
+      admin: Infinity
+    };
+
+    const limit = sharingLimits[userType];
+
+    // Count total shared usernames across all user's tasks
+    const userTasks = await Task.find({ userId: req.user._id });
+    const totalSharedUsernames = userTasks.reduce((total, task) => {
+      return total + (task.sharedUsernames ? task.sharedUsernames.length : 0);
+    }, 0);
+
+    res.json({
+      success: true,
+      data: {
+        current: totalSharedUsernames,
+        limit: limit,
+        unlimited: limit === Infinity,
+        userType: userType,
+        remaining: limit === Infinity ? null : Math.max(0, limit - totalSharedUsernames)
+      }
+    });
+  } catch (error) {
+    handleError(error, res, 'fetching sharing limits');
   }
 });
 
@@ -418,6 +451,27 @@ router.post('/:id/share', requireOwnership(Task), async (req, res) => {
 
     const task = req.resource;
     const previousUsernames = Array.isArray(task.sharedUsernames) ? task.sharedUsernames : [];
+
+    // Check sharing limits for basic users
+    const userType = req.user.userType || 'basic';
+    const currentCount = previousUsernames.length;
+    const newCount = normalizedUsernames.length;
+
+    const limitCheck = checkSharingLimits(userType, currentCount, newCount);
+
+    if (!limitCheck.canShare) {
+      return res.status(403).json({
+        success: false,
+        error: 'Sharing limit exceeded',
+        message: `Basic users can only share with up to ${limitCheck.limit} usernames. You currently have ${currentCount} shared usernames and are trying to add ${newCount} more. Upgrade to Pro for unlimited collaboration.`,
+        limitInfo: {
+          current: currentCount,
+          limit: limitCheck.limit,
+          remaining: limitCheck.remaining,
+          userType: userType
+        }
+      });
+    }
 
     // Generate new share token if not already shared
     if (!task.shareToken) {

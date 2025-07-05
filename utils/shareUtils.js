@@ -80,6 +80,35 @@ function validateAndNormalizeEmails(emails) {
     .filter(email => isValidEmail(email));
 }
 
+/**
+ * Check if a user can add more usernames to shared content based on their user type
+ * @param {string} userType - The user's type ('basic', 'pro', 'admin')
+ * @param {number} currentCount - Current number of shared usernames
+ * @param {number} newCount - Number of new usernames to add
+ * @returns {object} Object with canShare boolean and limit info
+ */
+function checkSharingLimits(userType, currentCount, newCount) {
+  const limits = {
+    basic: 3,
+    pro: Infinity,
+    admin: Infinity
+  };
+
+  const limit = limits[userType] || limits.basic;
+  const totalCount = currentCount + newCount;
+  const canShare = totalCount <= limit;
+
+  return {
+    canShare,
+    limit,
+    currentCount,
+    newCount,
+    totalCount,
+    unlimited: limit === Infinity,
+    remaining: limit === Infinity ? null : Math.max(0, limit - currentCount)
+  };
+}
+
 module.exports = {
   generateShareToken,
   generateShareUrl,
@@ -87,5 +116,6 @@ module.exports = {
   isValidUsername,
   isValidEmail,
   validateAndNormalizeUsernames,
-  validateAndNormalizeEmails
+  validateAndNormalizeEmails,
+  checkSharingLimits
 };

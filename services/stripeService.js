@@ -11,43 +11,13 @@ class StripeService {
   }
 
   // Create a recurring payment link for Pro subscription
-  async createProSubscriptionLink(customerEmail = null) {
+  async createProSubscriptionLink(customerEmail = undefined) {
     try {
-      const session = await this.stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        line_items: [
-          {
-            price_data: {
-              currency: 'usd',
-              product_data: {
-                name: 'PopTask Pro',
-                description: 'Unlimited tasks, projects, and team collaboration',
-                images: ['https://poptask.me/logo.png'], // Update with your logo URL
-              },
-              unit_amount: 5000, // $50.00 in cents
-              recurring: {
-                interval: 'month',
-              },
-            },
-            quantity: 1,
-          },
-        ],
-        mode: 'subscription',
-        success_url: `${process.env.FRONTEND_URL}/dashboard?success=true&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.FRONTEND_URL}/#pricing?canceled=true`,
-        customer_email: customerEmail,
-        allow_promotion_codes: true,
-        billing_address_collection: 'required',
-        metadata: {
-          product: 'poptask-pro',
-          plan: 'monthly',
-        },
-      });
-
+      // Return the specific Stripe checkout URL
       return {
         success: true,
-        url: session.url,
-        sessionId: session.id,
+        url: 'https://buy.stripe.com/14A4gBal67EEdkWaKzaEE02',
+        sessionId: null, // No session ID since we're using a static URL
       };
     } catch (error) {
       console.error('Stripe payment link creation error:', error);
@@ -59,7 +29,7 @@ class StripeService {
   }
 
   // Create a one-time payment link for Pro upgrade
-  async createProOneTimePaymentLink(customerEmail = null) {
+  async createProOneTimePaymentLink(customerEmail = undefined) {
     try {
       const session = await this.stripe.checkout.sessions.create({
         payment_method_types: ['card'],

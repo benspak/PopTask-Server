@@ -373,25 +373,22 @@ const createProWelcomeEmail = (user) => {
       ✨ Unlimited Everything
       Create unlimited tasks and projects without any restrictions.
 
-      👥 Team Collaboration
-      Invite up to 5 team members to collaborate on your projects.
+      👥 Unlimited Collaboration
+      Invite more than 3 team members to collaborate on your projects and tasks.
 
       🚀 Priority Support
       Get faster responses and dedicated support when you need help.
-
-      📊 Advanced Analytics
-      Track your productivity trends and optimize your workflow.
 
       Start creating unlimited tasks: ${process.env.FRONTEND_URL}/dashboard
 
       Your investment in productivity will pay for itself many times over!
 
-      If you have any questions or need help getting started, just reply to this email. We're here to help you succeed!
+      If you have any questions or need help getting started, just provide feedback or ask in the app!
 
       Happy tasking,
       The PopTask Team
 
-      © 2024 PopTask. All rights reserved.
+      © 2025 PopTask. All rights reserved.
       This email was sent to ${user.email}
     `
   };

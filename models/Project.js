@@ -75,7 +75,7 @@ const projectSchema = new mongoose.Schema({
 // Index for better query performance
 projectSchema.index({ userId: 1 });
 projectSchema.index({ 'sharedUsernames': 1 });
-projectSchema.index({ shareToken: 1 });
+projectSchema.index({ shareToken: 1 }, { sparse: true });
 
 // Compound index for project name uniqueness within shared users
 projectSchema.index({
