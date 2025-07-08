@@ -20,23 +20,67 @@ router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), a
       });
     }
 
-    // Get tasks for this project
+    // Get tasks for this project - improved query with case-insensitive matching
     const Task = require('../models/Task');
-    const tasks = await Task.find({
+
+    // First try exact match
+    let tasks = await Task.find({
       project: project.name,
       userId: project.userId
-    }).select('title description completed timeTracking dueDate tags createdAt updatedAt');
+    }).select('title description completed timeTracking dueDate tags createdAt updatedAt estimatedTime');
+
+    // If no tasks found, try case-insensitive match
+    if (tasks.length === 0) {
+      tasks = await Task.find({
+        project: { $regex: new RegExp(`^${project.name}$`, 'i') },
+        userId: project.userId
+      }).select('title description completed timeTracking dueDate tags createdAt updatedAt estimatedTime');
+    }
+
+    // Debug logging
+    console.log(`Shared project query for project "${project.name}" (ID: ${project._id}):`);
+    console.log(`- Project owner: ${project.userId}`);
+    console.log(`- Tasks found: ${tasks.length}`);
+    if (tasks.length > 0) {
+      console.log(`- Sample task project field: "${tasks[0].project}"`);
+    }
 
     // Calculate project statistics
     const totalTasks = tasks.length;
     const completedTasks = tasks.filter(task => task.completed).length;
     const pendingTasks = totalTasks - completedTasks;
-    const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+    // Calculate total proposed time (estimated time in minutes converted to seconds)
+    const totalProposedTime = tasks.reduce((total, task) => {
+      return total + ((task.estimatedTime || 0) * 60); // Convert minutes to seconds
+    }, 0);
 
     // Calculate total time tracked
     const totalTimeTracked = tasks.reduce((total, task) => {
       return total + (task.timeTracking?.totalTime || 0);
     }, 0);
+
+    // Calculate completion percentage and rate based on proposed time vs tracked time
+    let completionPercentage = 0;
+    let completionRate = 0;
+
+    if (totalProposedTime > 0 && totalTimeTracked > 0) {
+      completionPercentage = Math.round((totalTimeTracked / totalProposedTime) * 100);
+      completionRate = Math.round((totalTimeTracked / totalProposedTime) * 100);
+    } else if (totalTasks > 0) {
+      // Fallback to task-based completion if no time data
+      completionRate = Math.round((completedTasks / totalTasks) * 100);
+    }
+
+    // Debug statistics
+    console.log(`- Project statistics:`, {
+      totalTasks,
+      completedTasks,
+      pendingTasks,
+      totalTimeTracked,
+      totalProposedTime,
+      completionRate
+    });
 
     // Only increment view count and update last viewed time if user is authenticated
     if (req.user) {
@@ -59,7 +103,9 @@ router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), a
           completedTasks,
           pendingTasks,
           completionRate,
-          totalTimeTracked
+          totalTimeTracked,
+          totalProposedTime,
+          completionPercentage
         },
         sharePermission: effectivePermission,
         hasUsernameAccess,
@@ -187,7 +233,7 @@ router.get('/limits', authenticate, async (req, res) => {
   try {
     const userType = req.user.userType || 'basic';
     const projectLimits = {
-      basic: 3,
+      basic: 5,
       pro: Infinity,
       admin: Infinity
     };
@@ -267,36 +313,40 @@ router.post('/', async (req, res) => {
       });
     }
 
+    // Normalize project name
+    const normalizedName = name.trim();
+
     // Check project limits for basic users
     const userType = req.user.userType || 'basic';
     if (userType === 'basic') {
       const projectCount = await Project.countDocuments({ userId: req.user._id, active: true });
-      if (projectCount >= 3) {
+      if (projectCount >= 5) {
         return res.status(403).json({
           success: false,
           error: 'Project limit reached',
-          message: 'Basic users can only create up to 3 projects. Upgrade to Pro for unlimited projects.'
+          message: 'Basic users can only create up to 5 projects. Upgrade to Pro for unlimited projects.'
         });
       }
     }
 
-    // Check if project already exists for this user (only check within user's own projects)
+    // Check for existing project with same name for this user (case-insensitive)
     const existingProject = await Project.findOne({
       userId: req.user._id,
-      name: name,
+      name: { $regex: `^${normalizedName}$`, $options: 'i' },
       active: true
     });
 
     if (existingProject) {
       return res.status(400).json({
         success: false,
-        error: 'Project with this name already exists'
+        error: 'Project with this name already exists',
+        message: 'You already have a project with this name. Please choose a different name.'
       });
     }
 
     const newProject = new Project({
-      userId: req.user._id, // Set the project owner
-      name: name,
+      userId: req.user._id,
+      name: normalizedName,
       description: description || '',
       color: color || '#3182CE'
     });
@@ -314,44 +364,34 @@ router.post('/', async (req, res) => {
 });
 
 // Update project
-router.put('/:id', requireOwnershipOrUsernameAccess(Project), async (req, res) => {
+router.put('/:id', authenticate, requireOwnershipOrUsernameAccess(Project), async (req, res) => {
   try {
     const { name, description, color } = req.body;
 
     const project = req.resource;
 
-    // If name is being updated, check for uniqueness within shared users
-    if (name !== undefined && name !== project.name) {
-      // Get all users who have access to this project (owner + shared users)
-      const allSharedUsers = [req.user.username.toLowerCase()];
-      if (project.sharedUsernames && project.sharedUsernames.length > 0) {
-        allSharedUsers.push(...project.sharedUsernames);
-      }
+    // If name is being updated, check for uniqueness for this user
+    if (name !== undefined && name.trim() !== project.name) {
+      const normalizedName = name.trim();
 
-      // Check if any of the shared users already have a project with this name
-      // Use the project owner's ID for the check, not the current user's ID
+      // Check for existing project with same name for this user (case-insensitive)
       const existingProject = await Project.findOne({
-        $or: [
-          { userId: project.userId, name: name, active: true, _id: { $ne: project._id } },
-          {
-            sharedUsernames: { $in: allSharedUsers },
-            name: name,
-            active: true,
-            _id: { $ne: project._id }
-          }
-        ]
+        userId: req.user._id,
+        name: { $regex: `^${normalizedName}$`, $options: 'i' },
+        active: true,
+        _id: { $ne: project._id }
       });
 
       if (existingProject) {
         return res.status(400).json({
           success: false,
-          error: 'Project with this name already exists among shared users'
+          error: 'Project with this name already exists',
+          message: 'You already have a project with this name. Please choose a different name.'
         });
       }
+      project.name = normalizedName;
     }
 
-    // Update only the fields that are provided
-    if (name !== undefined) project.name = name;
     if (description !== undefined) project.description = description;
     if (color !== undefined) project.color = color;
 
@@ -368,7 +408,7 @@ router.put('/:id', requireOwnershipOrUsernameAccess(Project), async (req, res) =
 });
 
 // Delete project
-router.delete('/:id', requireOwnershipOrUsernameAccess(Project), async (req, res) => {
+router.delete('/:id', authenticate, requireOwnershipOrUsernameAccess(Project), async (req, res) => {
   try {
     const project = req.resource;
 
@@ -521,7 +561,7 @@ router.delete('/:id/share', requireOwnership(Project), async (req, res) => {
 });
 
 // Leave shared project
-router.post('/:id/leave', requireOwnershipOrUsernameAccess(Project), async (req, res) => {
+router.post('/:id/leave', authenticate, requireOwnershipOrUsernameAccess(Project), async (req, res) => {
   try {
     const project = req.resource;
     const currentUsername = req.user.username.toLowerCase();

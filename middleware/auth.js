@@ -406,6 +406,14 @@ const requireOwnershipOrUsernameAccess = (resourceModel) => {
         });
       }
 
+      // Ensure user is authenticated (this should be called after authenticate middleware)
+      if (!req.user) {
+        return res.status(401).json({
+          error: 'Authentication required',
+          message: 'You must be logged in to access this resource'
+        });
+      }
+
       // Admin can access any resource (read-only)
       if (req.user.userType === 'admin') {
         req.resource = resource;
@@ -436,6 +444,7 @@ const requireOwnershipOrUsernameAccess = (resourceModel) => {
         message: 'You do not have permission to access this resource'
       });
     } catch (error) {
+      console.error('requireOwnershipOrUsernameAccess error:', error);
       return res.status(500).json({
         error: 'Server error',
         message: 'Failed to verify resource access'

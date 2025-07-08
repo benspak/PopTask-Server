@@ -180,12 +180,12 @@ router.post('/register', authLimiter, validateRegistration, handleValidationErro
 router.post('/login', authLimiter, validateLogin, handleValidationErrors, async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log('🔐 Login attempt for email:', email);
+    // Login attempt logged
 
     // Find user by email
     const user = await User.findByEmail(email);
     if (!user) {
-      console.log('❌ User not found for email:', email);
+      // User not found
       return res.status(401).json({
         error: 'Invalid credentials',
         message: 'Email or password is incorrect'
@@ -194,7 +194,7 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
 
     // Check if account is locked
     if (user.isLocked) {
-      console.log('❌ Account locked for user:', email);
+      // Account locked
       return res.status(423).json({
         error: 'Account locked',
         message: 'Your account has been temporarily locked due to multiple failed login attempts'
@@ -203,7 +203,7 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
 
     // Check if account is active
     if (!user.isActive) {
-      console.log('❌ Account disabled for user:', email);
+      // Account disabled
       return res.status(401).json({
         error: 'Account disabled',
         message: 'Your account has been disabled'
@@ -213,7 +213,7 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
     // Verify password
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
-      console.log('❌ Invalid password for user:', email);
+      // Invalid password
       // Increment login attempts
       await user.incLoginAttempts();
 
@@ -230,13 +230,7 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
     const token = generateToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
 
-    console.log('✅ Login successful for user:', email);
-    console.log('🔑 Tokens generated:', {
-      hasToken: !!token,
-      hasRefreshToken: !!refreshToken,
-      tokenLength: token?.length,
-      refreshTokenLength: refreshToken?.length
-    });
+    // Login successful
 
     res.json({
       message: 'Login successful',
@@ -282,10 +276,10 @@ router.post('/logout', authenticate, async (req, res) => {
 router.post('/refresh', async (req, res) => {
   try {
     const { refreshToken } = req.body;
-    console.log('🔄 Refresh token request received');
+    // Refresh token request received
 
     if (!refreshToken) {
-      console.log('❌ No refresh token provided');
+      // No refresh token provided
       return res.status(400).json({
         error: 'Refresh token required',
         message: 'Please provide a refresh token'
@@ -296,16 +290,16 @@ router.post('/refresh', async (req, res) => {
     const jwt = require('jsonwebtoken');
     const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
 
-    console.log('🔍 Verifying refresh token...');
+    // Verifying refresh token
     const decoded = jwt.verify(refreshToken, JWT_SECRET, {
       issuer: 'poptask-api',
       audience: 'poptask-users'
     });
 
-    console.log('🔍 Decoded token:', { userId: decoded.userId, type: decoded.type });
+    // Token decoded successfully
 
     if (decoded.type !== 'refresh') {
-      console.log('❌ Invalid token type:', decoded.type);
+      // Invalid token type
       return res.status(401).json({
         error: 'Invalid token type',
         message: 'Invalid refresh token'
@@ -313,27 +307,23 @@ router.post('/refresh', async (req, res) => {
     }
 
     // Find user
-    console.log('🔍 Finding user with ID:', decoded.userId);
+    // Finding user
     const user = await User.findById(decoded.userId).select('-password');
     if (!user || !user.isActive || user.isLocked) {
-      console.log('❌ User not found or inactive:', {
-        userExists: !!user,
-        isActive: user?.isActive,
-        isLocked: user?.isLocked
-      });
+      // User not found or inactive
       return res.status(401).json({
         error: 'Invalid refresh token',
         message: 'User not found or account inactive'
       });
     }
 
-    console.log('✅ User found and active:', user.email);
+    // User found and active
 
     // Generate new tokens
     const newToken = generateToken(user._id);
     const newRefreshToken = generateRefreshToken(user._id);
 
-    console.log('✅ New tokens generated');
+    // New tokens generated
 
     res.json({
       message: 'Token refreshed successfully',
@@ -773,7 +763,7 @@ router.put('/users/:id/status', authenticate, requireAdmin, async (req, res) => 
 // @access  Private
 router.get('/validate', authenticate, async (req, res) => {
   try {
-    console.log('✅ Token validation successful for user:', req.user.email);
+    // Token validation successful
     res.json({
       valid: true,
       user: req.user.toPublicJSON()

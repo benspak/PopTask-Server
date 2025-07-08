@@ -253,7 +253,7 @@ router.get('/:id', requireOwnership(Task), async (req, res) => {
 // Create new task
 router.post('/', async (req, res) => {
   try {
-    const { title, description, dueDate, project, tags, completed, priority, estimatedTime } = req.body;
+    const { title, description, dueDate, project, tags, completed, estimatedTime } = req.body;
 
     if (!title) {
       return res.status(400).json({
@@ -330,7 +330,6 @@ router.post('/', async (req, res) => {
       project: projectName,
       tags: tags || [],
       completed: completed || false,
-      priority: priority || 'medium',
       estimatedTime: estimatedTime || 0
     });
 
@@ -347,9 +346,9 @@ router.post('/', async (req, res) => {
 });
 
 // Update task
-router.put('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
+router.put('/:id', authenticate, requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
-    const { title, description, dueDate, project, tags, completed, priority, estimatedTime } = req.body;
+    const { title, description, dueDate, project, tags, completed, estimatedTime } = req.body;
 
     const task = req.resource;
 
@@ -360,7 +359,6 @@ router.put('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
     if (project !== undefined) task.project = project;
     if (tags !== undefined) task.tags = tags;
     if (completed !== undefined) task.completed = completed;
-    if (priority !== undefined) task.priority = priority;
     if (estimatedTime !== undefined) task.estimatedTime = estimatedTime;
 
     const updatedTask = await task.save();
@@ -376,7 +374,7 @@ router.put('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
 });
 
 // Delete task
-router.delete('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
+router.delete('/:id', authenticate, requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
     const task = req.resource;
 
@@ -405,7 +403,7 @@ router.delete('/:id', requireOwnershipOrUsernameAccess(Task), async (req, res) =
 });
 
 // Toggle task completion
-router.patch('/:id/toggle', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
+router.patch('/:id/toggle', authenticate, requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
     const task = req.resource;
     task.completed = !task.completed;
@@ -694,7 +692,7 @@ router.put('/:id/estimated-time', requireOwnership(Task), async (req, res) => {
 });
 
 // Leave shared task
-router.post('/:id/leave', requireOwnershipOrUsernameAccess(Task), async (req, res) => {
+router.post('/:id/leave', authenticate, requireOwnershipOrUsernameAccess(Task), async (req, res) => {
   try {
     const task = req.resource;
     const currentUsername = req.user.username.toLowerCase();

@@ -19,7 +19,7 @@ A production-ready Node.js/Express backend for the PopTask application with Mong
 - **Task & Project Sharing** with permission-based access control
 - **Shared Content System** for viewing tasks and projects shared with users
 - **Time Tracking** with start/stop timer, session history, and statistics
-- **User Limits** with Basic (10 tasks/3 projects) and Pro (unlimited) tiers
+- **User Limits** with Basic (10 tasks/5 projects) and Pro (unlimited) tiers
 - **Collaboration Features** with username-based sharing and public links
 - **Shared Project Task Creation** allowing users to add tasks to shared projects
 - **CORS Configuration** for cross-origin requests
@@ -320,7 +320,7 @@ docker-compose down
 - **File Upload Limits** - Size and type restrictions (10MB max)
 - **Error Handling** - No sensitive data exposure
 - **Password Requirements** - Minimum 12 characters with uppercase, lowercase, and special character
-- **User Limits** - Basic users limited to 10 tasks and 3 projects
+- **User Limits** - Basic users limited to 10 tasks and 5 projects
 - **Access Control** - Proper validation for shared content access
 
 ### Production Security Checklist

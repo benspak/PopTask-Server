@@ -104,7 +104,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
     switch (event.type) {
       case 'checkout.session.completed':
         const session = event.data.object;
-        console.log('Payment completed:', session.id);
+        // Payment completed
 
         // Update user to pro if payment was successful
         if (session.payment_status === 'paid' && session.customer_details?.email) {
@@ -113,12 +113,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
             if (user && user.userType !== 'pro') {
               user.userType = 'pro';
               await user.save();
-              console.log(`User ${user.email} upgraded to pro`);
+              // User upgraded to pro
 
               // Send welcome email to new pro member
               try {
                 await sendProWelcomeEmail(user);
-                console.log(`Welcome email sent to ${user.email}`);
+                // Welcome email sent
               } catch (emailError) {
                 console.error('Failed to send pro welcome email:', emailError);
                 // Don't fail the webhook if email fails
@@ -129,20 +129,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
           }
         }
 
-        // Log payment details
-        console.log('Payment details:', {
-          sessionId: session.id,
-          customerEmail: session.customer_details?.email,
-          amount: session.amount_total,
-          currency: session.currency,
-          mode: session.mode,
-          metadata: session.metadata,
-        });
+        // Payment details logged
         break;
 
       case 'customer.subscription.created':
         const subscription = event.data.object;
-        console.log('Subscription created:', subscription.id);
+        // Subscription created
 
         // Update user to pro if subscription was created
         if (subscription.status === 'active' && subscription.customer) {
@@ -153,12 +145,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
               if (user && user.userType !== 'pro') {
                 user.userType = 'pro';
                 await user.save();
-                console.log(`User ${user.email} upgraded to pro via subscription`);
+                // User upgraded to pro via subscription
 
                 // Send welcome email to new pro member
                 try {
                   await sendProWelcomeEmail(user);
-                  console.log(`Welcome email sent to ${user.email}`);
+                  // Welcome email sent
                 } catch (emailError) {
                   console.error('Failed to send pro welcome email:', emailError);
                   // Don't fail the webhook if email fails
@@ -173,7 +165,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
 
       case 'customer.subscription.updated':
         const updatedSubscription = event.data.object;
-        console.log('Subscription updated:', updatedSubscription.id);
+        // Subscription updated
 
         // Update user status based on subscription status
         if (updatedSubscription.customer) {
@@ -185,12 +177,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
                 if (updatedSubscription.status === 'active' && user.userType !== 'pro') {
                   user.userType = 'pro';
                   await user.save();
-                  console.log(`User ${user.email} upgraded to pro via subscription update`);
+                  // User upgraded to pro via subscription update
 
                   // Send welcome email to new pro member
                   try {
                     await sendProWelcomeEmail(user);
-                    console.log(`Welcome email sent to ${user.email}`);
+                    // Welcome email sent
                   } catch (emailError) {
                     console.error('Failed to send pro welcome email:', emailError);
                     // Don't fail the webhook if email fails
@@ -198,7 +190,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
                 } else if (updatedSubscription.status === 'canceled' && user.userType === 'pro') {
                   user.userType = 'basic';
                   await user.save();
-                  console.log(`User ${user.email} downgraded to basic via subscription cancellation`);
+                  // User downgraded to basic via subscription cancellation
                 }
               }
             }
@@ -210,7 +202,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
 
       case 'customer.subscription.deleted':
         const deletedSubscription = event.data.object;
-        console.log('Subscription deleted:', deletedSubscription.id);
+        // Subscription deleted
 
         // Downgrade user to basic if subscription was deleted
         if (deletedSubscription.customer) {
@@ -221,7 +213,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
               if (user && user.userType === 'pro') {
                 user.userType = 'basic';
                 await user.save();
-                console.log(`User ${user.email} downgraded to basic via subscription deletion`);
+                // User downgraded to basic via subscription deletion
               }
             }
           } catch (error) {
@@ -231,7 +223,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
         break;
 
       default:
-        console.log(`Unhandled event type: ${event.type}`);
+        // Unhandled event type
     }
 
     res.status(200).json({ received: true });
@@ -260,12 +252,12 @@ router.get('/verify-session/:sessionId', authenticate, async (req, res) => {
           if (user && user.userType !== 'pro') {
             user.userType = 'pro';
             await user.save();
-            console.log(`User ${user.email} upgraded to pro via session verification`);
+            // User upgraded to pro via session verification
 
             // Send welcome email to new pro member
             try {
               await sendProWelcomeEmail(user);
-              console.log(`Welcome email sent to ${user.email}`);
+              // Welcome email sent
             } catch (emailError) {
               console.error('Failed to send pro welcome email:', emailError);
               // Don't fail the verification if email fails

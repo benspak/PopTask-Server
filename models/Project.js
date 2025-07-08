@@ -16,10 +16,6 @@ const projectSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
-  color: {
-    type: String,
-    default: '#3182ce'
-  },
   active: {
     type: Boolean,
     default: true
@@ -61,12 +57,6 @@ const projectSchema = new mongoose.Schema({
     type: String,
     trim: true,
     lowercase: true
-  }],
-  // Keep allowedEmails for backward compatibility during transition
-  allowedEmails: [{
-    type: String,
-    trim: true,
-    lowercase: true
   }]
 }, {
   timestamps: true
@@ -77,11 +67,7 @@ projectSchema.index({ userId: 1 });
 projectSchema.index({ 'sharedUsernames': 1 });
 projectSchema.index({ shareToken: 1 }, { sparse: true });
 
-// Compound index for project name uniqueness within shared users
-projectSchema.index({
-  userId: 1,
-  name: 1,
-  sharedUsernames: 1
-});
+// Compound index for project name uniqueness per user
+projectSchema.index({ userId: 1, name: 1 }, { unique: true });
 
 module.exports = mongoose.model('Project', projectSchema);

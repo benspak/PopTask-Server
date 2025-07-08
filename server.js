@@ -25,7 +25,7 @@ const connectDB = async () => {
       useUnifiedTopology: true,
     });
 
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+    console.log('✅ MongoDB Connected');
 
     // Handle connection events
     mongoose.connection.on('error', (err) => {
@@ -39,7 +39,7 @@ const connectDB = async () => {
     // Graceful shutdown
     process.on('SIGINT', async () => {
       await mongoose.connection.close();
-      console.log('MongoDB connection closed through app termination');
+      console.log('MongoDB connection closed');
       process.exit(0);
     });
 
@@ -62,13 +62,11 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://poptask.me,https
 
 app.use(cors({
   origin: function (origin, callback) {
-    console.log('CORS request from origin:', origin);
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     } else {
-      console.log('Origin not allowed:', origin);
       return callback(null, true); // Allow all origins for development
     }
   },
@@ -140,10 +138,7 @@ const startServer = async () => {
 
     // Then start the server
     app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
-      console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
-      console.log(`🔗 Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:5173'}`);
-      console.log(`🗄️ Database: MongoDB Atlas`);
+          console.log(`🚀 Server running on port ${PORT}`);
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error.message);

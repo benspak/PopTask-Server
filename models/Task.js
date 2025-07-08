@@ -33,11 +33,6 @@ const taskSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  priority: {
-    type: String,
-    enum: ['low', 'medium', 'high'],
-    default: 'medium'
-  },
   // Sharing fields
   shareToken: {
     type: String,
@@ -70,14 +65,8 @@ const taskSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  // Username-based access control (replacing email-based)
+  // Username-based access control
   sharedUsernames: [{
-    type: String,
-    trim: true,
-    lowercase: true
-  }],
-  // Keep allowedEmails for backward compatibility during transition
-  allowedEmails: [{
     type: String,
     trim: true,
     lowercase: true
