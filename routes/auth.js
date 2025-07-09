@@ -406,6 +406,41 @@ router.put('/profile', authenticate, requireEmailVerification, validateProfileUp
   }
 });
 
+// @route   PUT /api/auth/profile-picture
+// @desc    Update user profile picture only
+// @access  Private
+router.put('/profile-picture', authenticate, requireEmailVerification, async (req, res) => {
+  try {
+    const { profilePicture } = req.body;
+
+    if (!profilePicture) {
+      return res.status(400).json({
+        error: 'Profile picture required',
+        message: 'Please provide a profile picture'
+      });
+    }
+
+    // Update user profile picture
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      { profilePicture },
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    res.json({
+      message: 'Profile picture updated successfully',
+      user: updatedUser.toPublicJSON()
+    });
+
+  } catch (error) {
+    console.error('Profile picture update error:', error);
+    res.status(500).json({
+      error: 'Profile picture update failed',
+      message: 'Failed to update profile picture'
+    });
+  }
+});
+
 // @route   PUT /api/auth/change-password
 // @desc    Change user password
 // @access  Private
@@ -754,6 +789,38 @@ router.put('/users/:id/status', authenticate, requireAdmin, async (req, res) => 
     res.status(500).json({
       error: 'Failed to update user status',
       message: 'Failed to update user account status'
+    });
+  }
+});
+
+// @route   GET /api/auth/profile/:username
+// @desc    Get public user profile by username
+// @access  Public
+router.get('/profile/:username', async (req, res) => {
+  try {
+    const { username } = req.params;
+
+    const user = await User.findOne({
+      username: username.toLowerCase(),
+      isActive: true
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User profile does not exist'
+      });
+    }
+
+    res.json({
+      user: user.toPublicJSON()
+    });
+
+  } catch (error) {
+    console.error('Get public profile error:', error);
+    res.status(500).json({
+      error: 'Failed to get profile',
+      message: 'Failed to retrieve user profile'
     });
   }
 });

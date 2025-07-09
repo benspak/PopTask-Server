@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const crypto = require('crypto');
 const Task = require('../models/Task');
+const User = require('../models/User');
 const router = express.Router();
 
 // Configure multer for memory storage (files will be stored in DB)
@@ -27,11 +28,29 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
+// Configure multer for task file uploads (10MB limit)
 const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
   limits: {
     fileSize: 10 * 1024 * 1024 // 10MB limit
+  }
+});
+
+// Configure multer for avatar uploads (5MB limit)
+const avatarUpload = multer({
+  storage: storage,
+  fileFilter: (req, file, cb) => {
+    // Only allow image files for avatars
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, or GIF images are allowed for avatars.'), false);
+    }
+  },
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB limit for avatars
   }
 });
 
@@ -119,6 +138,48 @@ const handleError = (error, res, operation = 'operation') => {
       : error.message
   });
 };
+
+// Upload avatar for user profile
+router.post('/avatar', avatarUpload.single('avatar'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: 'No avatar uploaded'
+      });
+    }
+
+    // Validate that it's an image
+    if (!req.file.mimetype.startsWith('image/')) {
+      return res.status(400).json({
+        success: false,
+        error: 'Only image files are allowed for avatars'
+      });
+    }
+
+    // Generate unique filename for avatar
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const filename = 'avatar-' + uniqueSuffix;
+
+    // Convert buffer to base64 for storage in user profile
+    const base64Image = req.file.buffer.toString('base64');
+    const dataUrl = `data:${req.file.mimetype};base64,${base64Image}`;
+
+    res.json({
+      success: true,
+      data: {
+        filename: filename,
+        originalName: req.file.originalname,
+        mimetype: req.file.mimetype,
+        size: req.file.size,
+        dataUrl: dataUrl
+      },
+      message: 'Avatar uploaded successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'uploading avatar');
+  }
+});
 
 // Upload file for a specific task
 router.post('/task/:taskId', upload.single('file'), async (req, res) => {
