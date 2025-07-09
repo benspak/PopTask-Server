@@ -103,6 +103,11 @@ const userSchema = new mongoose.Schema({
   lockUntil: {
     type: Date,
     default: null
+  },
+  timezone: {
+    type: String,
+    default: 'UTC',
+    trim: true
   }
 }, {
   timestamps: true

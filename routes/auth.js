@@ -363,7 +363,7 @@ router.get('/me', authenticate, async (req, res) => {
 // @access  Private
 router.put('/profile', authenticate, requireEmailVerification, validateProfileUpdate, handleValidationErrors, async (req, res) => {
   try {
-    const { firstName, lastName, displayName, username, biography, profilePicture } = req.body;
+    const { firstName, lastName, displayName, username, biography, profilePicture, timezone } = req.body;
     const updates = {};
 
     // Check for username uniqueness if provided
@@ -384,6 +384,7 @@ router.put('/profile', authenticate, requireEmailVerification, validateProfileUp
     if (displayName) updates.displayName = displayName;
     if (biography !== undefined) updates.biography = biography;
     if (profilePicture !== undefined) updates.profilePicture = profilePicture;
+    if (timezone !== undefined) updates.timezone = timezone;
 
     // Update user
     const updatedUser = await User.findByIdAndUpdate(
@@ -818,6 +819,38 @@ router.get('/profile/:username', async (req, res) => {
 
   } catch (error) {
     console.error('Get public profile error:', error);
+    res.status(500).json({
+      error: 'Failed to get profile',
+      message: 'Failed to retrieve user profile'
+    });
+  }
+});
+
+// @route   GET /api/auth/users/:username
+// @desc    Get public user profile by username (alternative endpoint)
+// @access  Public
+router.get('/users/:username', async (req, res) => {
+  try {
+    const { username } = req.params;
+
+    const user = await User.findOne({
+      username: username.toLowerCase(),
+      isActive: true
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User profile does not exist'
+      });
+    }
+
+    res.json({
+      user: user.toPublicJSON()
+    });
+
+  } catch (error) {
+    console.error('Get public user profile error:', error);
     res.status(500).json({
       error: 'Failed to get profile',
       message: 'Failed to retrieve user profile'
