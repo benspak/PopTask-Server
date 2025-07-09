@@ -3,6 +3,11 @@ const { Resend } = require('resend');
 // Initialize Resend client
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+// Check if Resend API key is configured
+if (!process.env.RESEND_API_KEY) {
+  console.error('❌ RESEND_API_KEY is not configured. Email functionality will not work.');
+}
+
 // Email verification template
 const createVerificationEmail = (user, verificationUrl) => {
   return {
@@ -182,6 +187,11 @@ const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inv
 // Send email function using Resend
 const sendEmail = async (to, subject, html, text) => {
   try {
+    // Check if Resend API key is configured
+    if (!process.env.RESEND_API_KEY) {
+      throw new Error('RESEND_API_KEY is not configured. Please set up your email configuration.');
+    }
+
     const from = process.env.RESEND_FROM || 'noreply@poptask.me';
     const response = await resend.emails.send({
       from,
@@ -404,10 +414,143 @@ const sendProWelcomeEmail = async (user) => {
   }
 };
 
+async function sendInvoiceEmail({ to, invoice, paymentLink }) {
+  try {
+    if (!to || !invoice || !paymentLink) {
+      throw new Error('Missing required parameters for invoice email');
+    }
+
+    const emailContent = createInvoiceEmail(invoice, paymentLink);
+
+    return await sendEmail(to, emailContent.subject, emailContent.html, emailContent.text);
+  } catch (error) {
+    console.error('❌ Failed to send invoice email:', error);
+    throw error;
+  }
+}
+
+// Helper function to format hours to hh:mm format
+const formatHoursToTime = (hours) => {
+  if (!hours || hours === 0) return '00:00';
+
+  const totalMinutes = Math.round(hours * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+};
+
+const createInvoiceEmail = (invoice, paymentLink) => {
+  const lineItemsHtml = invoice.lineItems && invoice.lineItems.length > 0
+    ? invoice.lineItems.map(item => `
+        <tr>
+          <td style="padding: 8px; border-bottom: 1px solid #eee;">${item.description || 'Service'}</td>
+          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: center;">${formatHoursToTime(item.hours || 0)}</td>
+          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: center;">$${item.rate || 0}/h</td>
+          <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">$${((item.hours || 0) * (item.rate || 0)).toFixed(2)}</td>
+        </tr>
+      `).join('')
+    : '<tr><td colspan="4" style="padding: 8px; text-align: center; color: #666;">No line items</td></tr>';
+
+  return {
+    subject: `Invoice #${invoice._id} - $${invoice.total.toFixed(2)}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Invoice</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #3182ce; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .invoice-details { background: white; padding: 20px; margin: 20px 0; border-radius: 6px; }
+          .table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+          .table th, .table td { padding: 8px; text-align: left; border-bottom: 1px solid #eee; }
+          .table th { background: #f8f9fa; font-weight: bold; }
+          .total { font-size: 18px; font-weight: bold; text-align: right; margin-top: 20px; }
+          .button { display: inline-block; background: #3182ce; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; font-weight: bold; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Invoice</h1>
+            <p>Thank you for your business!</p>
+          </div>
+          <div class="content">
+            <div class="invoice-details">
+              <h2>Invoice Details</h2>
+              <p><strong>Invoice ID:</strong> ${invoice._id}</p>
+              <p><strong>Date:</strong> ${new Date(invoice.createdAt).toLocaleDateString()}</p>
+              <p><strong>Status:</strong> ${invoice.status || 'draft'}</p>
+            </div>
+
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th style="text-align: center;">Hours</th>
+                  <th style="text-align: center;">Rate</th>
+                  <th style="text-align: right;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${lineItemsHtml}
+              </tbody>
+            </table>
+
+            <div class="total">
+              <strong>Total: $${invoice.total.toFixed(2)}</strong>
+            </div>
+
+            <div style="text-align: center;">
+              <a href="${paymentLink}" class="button">Pay Now</a>
+            </div>
+
+            <p style="margin-top: 30px; font-size: 14px; color: #666;">
+              This invoice was generated by PopTask. If you have any questions, please contact us.
+            </p>
+          </div>
+          <div class="footer">
+            <p>© 2025 PopTask. All rights reserved.</p>
+            <p>This invoice was sent via PopTask</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      Invoice #${invoice._id}
+
+      Date: ${new Date(invoice.createdAt).toLocaleDateString()}
+      Status: ${invoice.status || 'draft'}
+
+      Line Items:
+      ${invoice.lineItems && invoice.lineItems.length > 0
+        ? invoice.lineItems.map(item =>
+            `${item.description || 'Service'}: ${formatHoursToTime(item.hours || 0)} @ $${item.rate || 0}/h = $${((item.hours || 0) * (item.rate || 0)).toFixed(2)}`
+          ).join('\n')
+        : 'No line items'
+      }
+
+      Total: $${invoice.total.toFixed(2)}
+
+      Pay Now: ${paymentLink}
+
+      © 2025 PopTask. All rights reserved.
+    `
+  };
+};
+
 module.exports = {
   sendVerificationEmail,
   sendPasswordResetEmail,
   sendSharedAccessEmail,
   sendFeedbackEmail,
-  sendProWelcomeEmail
+  sendProWelcomeEmail,
+  sendInvoiceEmail
 };

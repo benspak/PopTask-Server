@@ -57,7 +57,8 @@ const projectSchema = new mongoose.Schema({
     type: String,
     trim: true,
     lowercase: true
-  }]
+  }],
+  clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client' }
 }, {
   timestamps: true
 });

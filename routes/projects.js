@@ -178,7 +178,9 @@ router.use(authenticate);
 // Get all projects
 router.get('/', async (req, res) => {
   try {
-    const projects = await Project.find({ userId: req.user._id, active: true }).sort({ name: 1 });
+    const projects = await Project.find({ userId: req.user._id, active: true })
+      .populate('clientId', 'name email company')
+      .sort({ name: 1 });
     res.json({
       success: true,
       data: projects,
@@ -204,7 +206,8 @@ router.get('/shared', authenticate, async (req, res) => {
         { shareExpiresAt: { $exists: false } },
         { shareExpiresAt: { $gt: new Date() } }
       ]
-    }).populate('userId', 'firstName lastName email username');
+    }).populate('userId', 'firstName lastName email username')
+      .populate('clientId', 'name email company');
 
     // Transform the data to include owner information
     const transformedProjects = sharedProjects.map(project => ({
@@ -292,9 +295,11 @@ router.get('/sharing-limits', authenticate, async (req, res) => {
 // Get project by ID
 router.get('/:id', requireOwnership(Project), async (req, res) => {
   try {
+    // Populate client information
+    const project = await Project.findById(req.params.id).populate('clientId', 'name email company');
     res.json({
       success: true,
-      data: req.resource
+      data: project
     });
   } catch (error) {
     handleError(error, res, 'fetching project');
@@ -304,7 +309,7 @@ router.get('/:id', requireOwnership(Project), async (req, res) => {
 // Create new project
 router.post('/', async (req, res) => {
   try {
-    const { name, description, color } = req.body;
+    const { name, description, color, clientId } = req.body;
 
     if (!name) {
       return res.status(400).json({
@@ -348,7 +353,8 @@ router.post('/', async (req, res) => {
       userId: req.user._id,
       name: normalizedName,
       description: description || '',
-      color: color || '#3182CE'
+      color: color || '#3182CE',
+      clientId: clientId || null
     });
 
     const savedProject = await newProject.save();
@@ -366,7 +372,7 @@ router.post('/', async (req, res) => {
 // Update project
 router.put('/:id', authenticate, requireOwnershipOrUsernameAccess(Project), async (req, res) => {
   try {
-    const { name, description, color } = req.body;
+    const { name, description, color, clientId } = req.body;
 
     const project = req.resource;
 
@@ -394,6 +400,7 @@ router.put('/:id', authenticate, requireOwnershipOrUsernameAccess(Project), asyn
 
     if (description !== undefined) project.description = description;
     if (color !== undefined) project.color = color;
+    if (clientId !== undefined) project.clientId = clientId;
 
     const updatedProject = await project.save();
 
