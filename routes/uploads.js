@@ -54,6 +54,23 @@ const avatarUpload = multer({
   }
 });
 
+// Configure multer for company logo uploads (5MB limit)
+const logoUpload = multer({
+  storage: storage,
+  fileFilter: (req, file, cb) => {
+    // Only allow image files for logos
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, GIF, or WebP images are allowed for logos.'), false);
+    }
+  },
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB limit for logos
+  }
+});
+
 // Function to calculate file hash from buffer
 const calculateFileHash = (buffer) => {
   const hash = crypto.createHash('md5');
@@ -178,6 +195,48 @@ router.post('/avatar', avatarUpload.single('avatar'), async (req, res) => {
     });
   } catch (error) {
     handleError(error, res, 'uploading avatar');
+  }
+});
+
+// Upload company logo
+router.post('/logo', logoUpload.single('logo'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: 'No logo uploaded'
+      });
+    }
+
+    // Validate that it's an image
+    if (!req.file.mimetype.startsWith('image/')) {
+      return res.status(400).json({
+        success: false,
+        error: 'Only image files are allowed for logos'
+      });
+    }
+
+    // Generate unique filename for logo
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const filename = 'logo-' + uniqueSuffix;
+
+    // Convert buffer to base64 for storage in company profile
+    const base64Image = req.file.buffer.toString('base64');
+    const dataUrl = `data:${req.file.mimetype};base64,${base64Image}`;
+
+    res.json({
+      success: true,
+      data: {
+        filename: filename,
+        originalName: req.file.originalname,
+        mimetype: req.file.mimetype,
+        size: req.file.size,
+        dataUrl: dataUrl
+      },
+      message: 'Logo uploaded successfully'
+    });
+  } catch (error) {
+    handleError(error, res, 'uploading logo');
   }
 });
 

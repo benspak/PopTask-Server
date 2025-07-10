@@ -184,6 +184,101 @@ const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inv
   };
 };
 
+// Company verification template
+const createCompanyVerificationEmail = (company, verificationUrl) => {
+  return {
+    subject: `Verify ${company.name} on PopTask`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Verify ${company.name} on PopTask</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #38a169; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #38a169; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+          .company-info { background: #e6fffa; padding: 15px; border-radius: 6px; margin: 20px 0; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Company Verification Request</h1>
+          </div>
+          <div class="content">
+            <h2>Hello!</h2>
+            <p>You've been asked to verify the following company on PopTask:</p>
+
+            <div class="company-info">
+              <h3 style="margin-top: 0;">${company.name}</h3>
+              ${company.description ? `<p><strong>Description:</strong> ${company.description}</p>` : ''}
+              ${company.industry ? `<p><strong>Industry:</strong> ${company.industry}</p>` : ''}
+              ${company.website ? `<p><strong>Website:</strong> <a href="${company.website}" target="_blank">${company.website}</a></p>` : ''}
+              ${company.location.city || company.location.country ? `<p><strong>Location:</strong> ${[company.location.city, company.location.state, company.location.country].filter(Boolean).join(', ')}</p>` : ''}
+            </div>
+
+            <p>To verify this company and confirm its legitimacy, please click the button below:</p>
+
+            <a href="${verificationUrl}" class="button">Verify Company</a>
+
+            <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; color: #666;">${verificationUrl}</p>
+
+            <p>This verification link will expire in 24 hours.</p>
+
+            <p><strong>What happens when you verify?</strong></p>
+            <ul>
+              <li>The company will be marked as verified on PopTask</li>
+              <li>It will appear in search results with a verified badge</li>
+              <li>Other users will trust this company's legitimacy</li>
+            </ul>
+
+            <p>If you don't recognize this company or believe this is an error, you can safely ignore this email.</p>
+          </div>
+          <div class="footer">
+            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>This email was sent to ${company.contact.email}</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+      Company Verification Request
+
+      Hello!
+
+      You've been asked to verify the following company on PopTask:
+
+      Company: ${company.name}
+      ${company.description ? `Description: ${company.description}` : ''}
+      ${company.industry ? `Industry: ${company.industry}` : ''}
+      ${company.website ? `Website: ${company.website}` : ''}
+      ${company.location.city || company.location.country ? `Location: ${[company.location.city, company.location.state, company.location.country].filter(Boolean).join(', ')}` : ''}
+
+      To verify this company and confirm its legitimacy, please visit this link:
+
+      ${verificationUrl}
+
+      This verification link will expire in 24 hours.
+
+      What happens when you verify?
+      - The company will be marked as verified on PopTask
+      - It will appear in search results with a verified badge
+      - Other users will trust this company's legitimacy
+
+      If you don't recognize this company or believe this is an error, you can safely ignore this email.
+
+      © 2024 PopTask. All rights reserved.
+    `
+  };
+};
+
 // Send email function using Resend
 const sendEmail = async (to, subject, html, text) => {
   try {
@@ -227,6 +322,16 @@ const sendPasswordResetEmail = async (user, resetUrl) => {
 const sendSharedAccessEmail = async (recipientEmail, resourceType, resourceName, inviter, shareUrl) => {
   const emailContent = createSharedAccessEmail(recipientEmail, resourceType, resourceName, inviter, shareUrl);
   return await sendEmail(recipientEmail, emailContent.subject, emailContent.html, emailContent.text);
+};
+
+const sendCompanyVerificationEmail = async (company, verificationUrl) => {
+  try {
+    const emailContent = createCompanyVerificationEmail(company, verificationUrl);
+    return await sendEmail(company.contact.email, emailContent.subject, emailContent.html, emailContent.text);
+  } catch (error) {
+    console.error('Error sending company verification email:', error);
+    throw error;
+  }
 };
 
 // Feedback email template
@@ -550,6 +655,7 @@ module.exports = {
   sendVerificationEmail,
   sendPasswordResetEmail,
   sendSharedAccessEmail,
+  sendCompanyVerificationEmail,
   sendFeedbackEmail,
   sendProWelcomeEmail,
   sendInvoiceEmail

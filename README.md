@@ -1,17 +1,17 @@
 # PopTask Backend API
 
-A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, collaboration tools, and shared content management.
+A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, collaboration tools, shared content management, company verification, invoice processing, and payment integration.
 
 ## 💰 Business Value
 
 **Target Market**: SaaS productivity platform serving SMBs and freelancers
 **Revenue Potential**: $20M+ ARR by 2050 through scalable subscription model
-**Value Delivered**: 10x ROI through time savings and team collaboration
-**Key Features**: User authentication, task sharing, project management, file storage, time tracking, collaboration, shared content management
+**Value Delivered**: 10x ROI through time savings, team collaboration, and business management
+**Key Features**: User authentication, task sharing, project management, file storage, time tracking, collaboration, shared content management, company verification, invoice processing, payment integration
 
 ## 🚀 Features
 
-- **RESTful API** for task, project, and user management
+- **RESTful API** for task, project, user, company, client, and invoice management
 - **Comprehensive Authentication** with JWT, refresh tokens, email verification, and account locking
 - **User Management** with registration, login, password reset, and profile management
 - **MongoDB Integration** with Mongoose ODM
@@ -22,9 +22,14 @@ A production-ready Node.js/Express backend for the PopTask application with Mong
 - **User Limits** with Basic (10 tasks/5 projects) and Pro (unlimited) tiers
 - **Collaboration Features** with username-based sharing and public links
 - **Shared Project Task Creation** allowing users to add tasks to shared projects
+- **Company Management** with verification system, public profiles, and logo uploads
+- **Client Management** with contact tracking and project relationships
+- **Invoice System** with line items, calculations, and status tracking
+- **Payment Integration** with Stripe for subscriptions and invoice payments
+- **Email System** with Resend for verification, notifications, and invoice delivery
 - **CORS Configuration** for cross-origin requests
 - **Security Headers** with Helmet.js
-- **Rate Limiting** on authentication endpoints
+- **Rate Limiting** on authentication and payment endpoints
 - **Health Monitoring** with detailed status endpoints
 - **Production Logging** with Morgan
 - **Input Validation** with express-validator
@@ -161,6 +166,8 @@ docker-compose down
 - `GET /api/auth/me` - Get current user profile
 - `PUT /api/auth/profile` - Update user profile
 - `PUT /api/auth/change-password` - Change password
+- `GET /api/auth/profile/:username` - Get public user profile by username
+- `PUT /api/auth/profile-picture` - Update profile picture
 
 ### Tasks
 - `GET /api/tasks` - Get all tasks (with filtering)
@@ -187,6 +194,39 @@ docker-compose down
 - `POST /api/projects/:id/share` - Share project with user
 - `GET /api/projects/shared` - Get shared projects
 - `GET /api/projects/limits` - Get project limits for user
+
+### Companies
+- `GET /api/companies` - Get all companies
+- `GET /api/companies/:id` - Get company by ID
+- `POST /api/companies` - Create new company
+- `PUT /api/companies/:id` - Update company
+- `DELETE /api/companies/:id` - Delete company
+- `GET /api/companies/verified` - Get verified companies (public)
+- `GET /api/companies/verify/:token` - Verify company by token
+- `POST /api/companies/:id/request-verification` - Request company verification
+- `POST /api/companies/:id/generate-public-link` - Generate public company link
+- `GET /api/companies/public/:slug/:token` - Get public company details
+
+### Clients
+- `GET /api/clients` - Get all clients
+- `GET /api/clients/:id` - Get client by ID
+- `POST /api/clients` - Create new client
+- `PUT /api/clients/:id` - Update client
+- `DELETE /api/clients/:id` - Delete client
+
+### Invoices
+- `GET /api/invoices` - Get all invoices
+- `GET /api/invoices/:id` - Get invoice by ID
+- `POST /api/invoices` - Create new invoice
+- `PUT /api/invoices/:id` - Update invoice
+- `DELETE /api/invoices/:id` - Delete invoice
+- `POST /api/invoices/:id/payment-link` - Generate payment link
+- `POST /api/invoices/:id/send-email` - Send invoice email
+
+### Payments
+- `POST /api/payments/create-link` - Create Stripe payment link
+- `POST /api/payments/webhook` - Handle Stripe webhooks
+- `GET /api/payments/verify-session/:sessionId` - Verify payment session
 
 ### File Uploads
 - `POST /api/uploads/task/:taskId` - Upload file to task
