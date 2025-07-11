@@ -16,6 +16,8 @@ const paymentRoutes = require('./routes/payments');
 const clientRoutes = require('./routes/clients');
 const invoiceRoutes = require('./routes/invoices');
 const companyRoutes = require('./routes/companies');
+const teamRoutes = require('./routes/teams');
+const proposalTemplateRoutes = require('./routes/proposalTemplates');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -92,6 +94,8 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/companies', companyRoutes);
+app.use('/api/teams', teamRoutes);
+app.use('/api/proposal-templates', proposalTemplateRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
