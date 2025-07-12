@@ -5,6 +5,7 @@ const Company = require('../models/Company');
 const User = require('../models/User');
 const { authenticate } = require('../middleware/auth');
 const { sendCompanyVerificationEmail } = require('../services/emailService');
+const { validateCompanyEmail } = require('../utils/domainValidation');
 
 // Error handling helper
 const handleError = (error, res, operation) => {
@@ -87,8 +88,21 @@ const validateCompany = [
     .withMessage('Country cannot exceed 50 characters'),
   body('contact.email')
     .optional()
-    .isEmail()
-    .withMessage('Contact email must be a valid email address'),
+    .custom((value, { req }) => {
+      if (!value || value.trim() === '') {
+        return true; // Allow empty email
+      }
+
+      const website = req.body.website || '';
+      const validation = validateCompanyEmail(value, website);
+
+      if (!validation.isValid) {
+        throw new Error(validation.message);
+      }
+
+      return true;
+    })
+    .withMessage('Contact email validation failed'),
   body('contact.phone')
     .optional()
     .trim()
@@ -145,16 +159,17 @@ const validateCompany = [
     .withMessage('Logo must be a valid object structure')
 ];
 
-// GET /api/companies - Get all companies for the authenticated user
+// GET /api/companies - Get all companies for the authenticated user + all verified companies
 router.get('/', authenticate, async (req, res) => {
   try {
-    const { page = 1, limit = 10, search, industry, size, verified } = req.query;
+    const { page = 1, limit = 10, search, industry, size, includeVerified = 'true' } = req.query;
 
-    const query = { createdBy: req.user._id };
+    // Build query for user's own companies
+    const userQuery = { createdBy: req.user._id };
 
     // Add search filter
     if (search) {
-      query.$or = [
+      userQuery.$or = [
         { name: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
         { industry: { $regex: search, $options: 'i' } }
@@ -163,28 +178,78 @@ router.get('/', authenticate, async (req, res) => {
 
     // Add industry filter
     if (industry) {
-      query.industry = industry;
+      userQuery.industry = industry;
     }
 
     // Add size filter
     if (size) {
-      query.size = size;
+      userQuery.size = size;
     }
 
-    // Add verification filter
-    if (verified !== undefined) {
-      query.isVerified = verified === 'true';
+
+
+    let companies = [];
+    let total = 0;
+
+    if (includeVerified === 'true') {
+      // Get user's companies + all verified companies
+      const verifiedQuery = {
+        isVerified: true,
+        isActive: true,
+        createdBy: { $ne: req.user._id } // Exclude user's own companies to avoid duplicates
+      };
+
+      // Apply same filters to verified companies
+      if (search) {
+        verifiedQuery.$or = [
+          { name: { $regex: search, $options: 'i' } },
+          { description: { $regex: search, $options: 'i' } },
+          { industry: { $regex: search, $options: 'i' } }
+        ];
+      }
+      if (industry) verifiedQuery.industry = industry;
+      if (size) verifiedQuery.size = size;
+
+      // Only include verified companies when includeVerified is true
+      if (includeVerified !== 'true') {
+        verifiedQuery.createdBy = { $ne: req.user._id }; // This ensures we don't get any verified companies
+      }
+
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+
+      // Combine user's companies and verified companies
+      const [userCompanies, verifiedCompanies] = await Promise.all([
+        Company.find(userQuery).sort({ createdAt: -1 }),
+        Company.find(verifiedQuery).sort({ verifiedAt: -1 })
+      ]);
+
+      // Combine and sort by relevance (user's companies first, then verified)
+      companies = [...userCompanies, ...verifiedCompanies];
+
+      // Apply pagination to combined results
+      const startIndex = skip;
+      const endIndex = startIndex + parseInt(limit);
+      companies = companies.slice(startIndex, endIndex);
+
+      total = userCompanies.length + verifiedCompanies.length;
+    } else {
+      // Original behavior - only user's companies
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+
+      companies = await Company.find(userQuery)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit))
+        .populate('verifiedBy', 'firstName lastName displayName');
+
+      total = await Company.countDocuments(userQuery);
     }
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-
-    const companies = await Company.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(parseInt(limit))
-      .populate('verifiedBy', 'firstName lastName displayName');
-
-    const total = await Company.countDocuments(query);
+    // Populate verifiedBy for all companies
+    companies = await Company.populate(companies, {
+      path: 'verifiedBy',
+      select: 'firstName lastName displayName'
+    });
 
     res.json({
       success: true,
