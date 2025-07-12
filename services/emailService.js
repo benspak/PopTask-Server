@@ -5,7 +5,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Check if Resend API key is configured
 if (!process.env.RESEND_API_KEY) {
-  console.error('❌ RESEND_API_KEY is not configured. Email functionality will not work.');
+  // RESEND_API_KEY is not configured. Email functionality will not work.
 }
 
 // Email verification template
@@ -296,13 +296,10 @@ const sendEmail = async (to, subject, html, text) => {
       text
     });
     if (response.error) {
-      console.error('❌ Email sending failed:', response.error);
       throw new Error('Failed to send email');
     }
-    console.log('📧 Email sent successfully:', response.id);
     return response;
   } catch (error) {
-    console.error('❌ Email sending failed:', error.message);
     throw new Error('Failed to send email');
   }
 };
@@ -329,7 +326,6 @@ const sendCompanyVerificationEmail = async (company, verificationUrl) => {
     const emailContent = createCompanyVerificationEmail(company, verificationUrl);
     return await sendEmail(company.contact.email, emailContent.subject, emailContent.html, emailContent.text);
   } catch (error) {
-    console.error('Error sending company verification email:', error);
     throw error;
   }
 };
@@ -514,7 +510,6 @@ const sendProWelcomeEmail = async (user) => {
     const emailData = createProWelcomeEmail(user);
     return await sendEmail(user.email, emailData.subject, emailData.html, emailData.text);
   } catch (error) {
-    console.error('❌ Failed to send pro welcome email:', error);
     throw error;
   }
 };
@@ -529,7 +524,6 @@ async function sendInvoiceEmail({ to, invoice, paymentLink }) {
 
     return await sendEmail(to, emailContent.subject, emailContent.html, emailContent.text);
   } catch (error) {
-    console.error('❌ Failed to send invoice email:', error);
     throw error;
   }
 }

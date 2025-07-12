@@ -79,7 +79,6 @@ async function createProSubscriptionLink(email = null) {
       sessionId: session.id
     };
   } catch (error) {
-    console.error('Error creating Pro subscription link:', error);
     return {
       success: false,
       error: error.message
@@ -138,7 +137,6 @@ async function createProOneTimePaymentLink(email = null) {
       sessionId: session.id
     };
   } catch (error) {
-    console.error('Error creating Pro one-time payment link:', error);
     return {
       success: false,
       error: error.message
@@ -159,7 +157,6 @@ function verifyWebhookSignature(payload, signature) {
       event: event
     };
   } catch (error) {
-    console.error('Webhook signature verification failed:', error);
     return {
       success: false,
       error: error.message
@@ -187,7 +184,6 @@ async function handleSuccessfulPayment(sessionId) {
       };
     }
   } catch (error) {
-    console.error('Error handling successful payment:', error);
     return {
       success: false,
       error: error.message

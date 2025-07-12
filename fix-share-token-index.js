@@ -8,7 +8,7 @@ async function fixShareTokenIndex() {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });
-    console.log('Connected to MongoDB');
+    // Connected to MongoDB
 
     const db = mongoose.connection.db;
     const collection = db.collection('projects');
@@ -16,14 +16,14 @@ async function fixShareTokenIndex() {
     // Drop the existing shareToken index
     try {
       await collection.dropIndex('shareToken_1');
-      console.log('Dropped existing shareToken index');
+      // Dropped existing shareToken index
     } catch (error) {
-      console.log('No existing shareToken index to drop');
+      // No existing shareToken index to drop
     }
 
     // Create the new sparse index
     await collection.createIndex({ shareToken: 1 }, { sparse: true });
-    console.log('Created new sparse shareToken index');
+    // Created new sparse shareToken index
 
     // Verify the index was created
     const indexes = await collection.indexes();
@@ -32,22 +32,18 @@ async function fixShareTokenIndex() {
     );
 
     if (shareTokenIndex) {
-      console.log('ShareToken index verified:', {
-        key: shareTokenIndex.key,
-        sparse: shareTokenIndex.sparse,
-        unique: shareTokenIndex.unique
-      });
+      // ShareToken index verified
     } else {
-      console.log('ShareToken index not found');
+      // ShareToken index not found
     }
 
-    console.log('Migration completed successfully');
+    // Migration completed successfully
 
   } catch (error) {
-    console.error('Error fixing shareToken index:', error);
+    // Error fixing shareToken index
   } finally {
     await mongoose.connection.close();
-    console.log('Disconnected from MongoDB');
+    // Disconnected from MongoDB
   }
 }
 

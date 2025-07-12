@@ -37,13 +37,7 @@ router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), a
       }).select('title description completed timeTracking dueDate tags createdAt updatedAt estimatedTime');
     }
 
-    // Debug logging
-    console.log(`Shared project query for project "${project.name}" (ID: ${project._id}):`);
-    console.log(`- Project owner: ${project.userId}`);
-    console.log(`- Tasks found: ${tasks.length}`);
-    if (tasks.length > 0) {
-      console.log(`- Sample task project field: "${tasks[0].project}"`);
-    }
+    // Debug logging removed for production
 
     // Calculate project statistics
     const totalTasks = tasks.length;
@@ -72,15 +66,7 @@ router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), a
       completionRate = Math.round((completedTasks / totalTasks) * 100);
     }
 
-    // Debug statistics
-    console.log(`- Project statistics:`, {
-      totalTasks,
-      completedTasks,
-      pendingTasks,
-      totalTimeTracked,
-      totalProposedTime,
-      completionRate
-    });
+    // Debug statistics removed for production
 
     // Only increment view count and update last viewed time if user is authenticated
     if (req.user) {

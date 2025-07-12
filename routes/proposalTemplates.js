@@ -1,6 +1,6 @@
 const express = require('express');
 const ProposalTemplate = require('../models/ProposalTemplate');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requireProOrAdmin } = require('../middleware/auth');
 const router = express.Router();
 
 // Helper function to handle errors
@@ -43,7 +43,7 @@ const replaceVariables = (content, variables) => {
 };
 
 // GET /api/proposal-templates - Get user's templates
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { category, search, tags, page = 1, limit = 20 } = req.query;
     const skip = (page - 1) * limit;
@@ -159,7 +159,7 @@ router.get('/categories', async (req, res) => {
 });
 
 // GET /api/proposal-templates/:id - Get specific template
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const template = await ProposalTemplate.findOne({
       _id: req.params.id,
@@ -187,7 +187,7 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // POST /api/proposal-templates - Create new template
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { title, description, category, content, variables, isPublic, tags, estimatedValue, estimatedHours } = req.body;
 
@@ -224,7 +224,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // PUT /api/proposal-templates/:id - Update template
-router.put('/:id', authenticate, async (req, res) => {
+router.put('/:id', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { title, description, category, content, variables, isPublic, tags, estimatedValue, estimatedHours } = req.body;
 
@@ -269,7 +269,7 @@ router.put('/:id', authenticate, async (req, res) => {
 });
 
 // DELETE /api/proposal-templates/:id - Delete template
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const template = await ProposalTemplate.findOne({
       _id: req.params.id,
@@ -298,7 +298,7 @@ router.delete('/:id', authenticate, async (req, res) => {
 });
 
 // POST /api/proposal-templates/:id/generate - Generate proposal from template
-router.post('/:id/generate', authenticate, async (req, res) => {
+router.post('/:id/generate', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { variables } = req.body;
 
@@ -354,7 +354,7 @@ router.post('/:id/generate', authenticate, async (req, res) => {
 });
 
 // POST /api/proposal-templates/:id/duplicate - Duplicate template
-router.post('/:id/duplicate', authenticate, async (req, res) => {
+router.post('/:id/duplicate', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const template = await ProposalTemplate.findOne({
       _id: req.params.id,

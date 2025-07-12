@@ -3,7 +3,7 @@ const router = express.Router();
 const Team = require('../models/Team');
 const User = require('../models/User');
 const Project = require('../models/Project');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requireProOrAdmin } = require('../middleware/auth');
 
 // Helper function to handle errors consistently
 const handleError = (error, res, operation) => {
@@ -16,11 +16,11 @@ const handleError = (error, res, operation) => {
 };
 
 // Get team limits information
-router.get('/limits', authenticate, async (req, res) => {
+router.get('/limits', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const userType = req.user.userType || 'basic';
     const teamLimits = {
-      basic: 1,
+      basic: 0,
       pro: 5,
       admin: Infinity
     };
@@ -49,7 +49,7 @@ router.get('/limits', authenticate, async (req, res) => {
 });
 
 // Get all teams user is part of (owned or member)
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const teams = await Team.find({
       $or: [
@@ -70,7 +70,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get specific team
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const team = await Team.findOne({
       _id: req.params.id,
@@ -99,7 +99,7 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // Create new team
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { name, description, members } = req.body;
 
@@ -110,17 +110,14 @@ router.post('/', authenticate, async (req, res) => {
       });
     }
 
-    // Check team limits for basic users
+    // Only Pro and Admin users can create teams
     const userType = req.user.userType || 'basic';
     if (userType === 'basic') {
-      const teamCount = await Team.countDocuments({ owner: req.user._id });
-      if (teamCount >= 1) {
-        return res.status(403).json({
-          success: false,
-          error: 'Team limit reached',
-          message: 'Basic users can only create up to 1 team. Upgrade to Pro for more teams.'
-        });
-      }
+      return res.status(403).json({
+        success: false,
+        error: 'Pro access required',
+        message: 'Team creation is only available to Pro users. Upgrade to Pro to create teams.'
+      });
     }
 
     // Validate and process members
@@ -162,7 +159,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // Update team
-router.put('/:id', authenticate, async (req, res) => {
+router.put('/:id', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { name, description, settings } = req.body;
 
@@ -216,7 +213,7 @@ router.put('/:id', authenticate, async (req, res) => {
 });
 
 // Delete team
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const team = await Team.findOne({
       _id: req.params.id,
@@ -242,7 +239,7 @@ router.delete('/:id', authenticate, async (req, res) => {
 });
 
 // Add member to team
-router.post('/:id/members', authenticate, async (req, res) => {
+router.post('/:id/members', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { email, role = 'member' } = req.body;
 
@@ -306,7 +303,7 @@ router.post('/:id/members', authenticate, async (req, res) => {
 });
 
 // Remove member from team
-router.delete('/:id/members/:userId', authenticate, async (req, res) => {
+router.delete('/:id/members/:userId', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const team = await Team.findOne({
       _id: req.params.id,
@@ -352,7 +349,7 @@ router.delete('/:id/members/:userId', authenticate, async (req, res) => {
 });
 
 // Update member role
-router.put('/:id/members/:userId/role', authenticate, async (req, res) => {
+router.put('/:id/members/:userId/role', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { role } = req.body;
 
@@ -408,7 +405,7 @@ router.put('/:id/members/:userId/role', authenticate, async (req, res) => {
 });
 
 // Add project to team
-router.post('/:id/projects', authenticate, async (req, res) => {
+router.post('/:id/projects', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const { projectId } = req.body;
 
@@ -471,7 +468,7 @@ router.post('/:id/projects', authenticate, async (req, res) => {
 });
 
 // Remove project from team
-router.delete('/:id/projects/:projectId', authenticate, async (req, res) => {
+router.delete('/:id/projects/:projectId', authenticate, requireProOrAdmin, async (req, res) => {
   try {
     const team = await Team.findOne({
       _id: req.params.id,
