@@ -81,7 +81,14 @@ router.post('/create-link', paymentLimiter, validatePaymentRequest, async (req, 
 router.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
 
+  console.log('🔔 Webhook received:', {
+    hasSignature: !!sig,
+    contentType: req.headers['content-type'],
+    bodyLength: req.body?.length || 0
+  });
+
   if (!sig) {
+    console.error('❌ Missing Stripe signature');
     return res.status(400).json({
       error: 'Missing signature',
       message: 'No Stripe signature found in request headers'
@@ -92,6 +99,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
     const verification = stripeService.verifyWebhookSignature(req.body, sig);
 
     if (!verification.success) {
+      console.error('❌ Webhook signature verification failed:', verification.error);
       return res.status(400).json({
         error: 'Invalid signature',
         message: verification.error
@@ -99,137 +107,220 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
     }
 
     const event = verification.event;
+    console.log('✅ Webhook verified successfully. Event type:', event.type);
 
     // Handle the event
     switch (event.type) {
       case 'checkout.session.completed':
         const session = event.data.object;
-        // Payment completed
+        console.log('💰 Checkout session completed:', {
+          sessionId: session.id,
+          paymentStatus: session.payment_status,
+          customerEmail: session.customer_details?.email,
+          metadata: session.metadata
+        });
 
         // Update user to pro if payment was successful
         if (session.payment_status === 'paid' && session.customer_details?.email) {
           try {
+            console.log('🔍 Looking for user with email:', session.customer_details.email);
             const user = await User.findOne({ email: session.customer_details.email });
-            if (user && user.userType !== 'pro') {
-              user.userType = 'pro';
-              await user.save();
-              // User upgraded to pro
 
-              // Send welcome email to new pro member
-              try {
-                await sendProWelcomeEmail(user);
-                // Welcome email sent
-              } catch (emailError) {
-                console.error('Failed to send pro welcome email:', emailError);
-                // Don't fail the webhook if email fails
+            if (user) {
+              console.log('👤 User found:', {
+                userId: user._id,
+                currentUserType: user.userType,
+                email: user.email
+              });
+
+              if (user.userType !== 'pro') {
+                user.userType = 'pro';
+                await user.save();
+                console.log('✅ User upgraded to pro successfully');
+
+                // Send welcome email to new pro member
+                try {
+                  await sendProWelcomeEmail(user);
+                  console.log('📧 Pro welcome email sent successfully');
+                } catch (emailError) {
+                  console.error('❌ Failed to send pro welcome email:', emailError);
+                  // Don't fail the webhook if email fails
+                }
+              } else {
+                console.log('ℹ️ User is already pro, no update needed');
               }
+            } else {
+              console.log('❌ No user found with email:', session.customer_details.email);
             }
           } catch (error) {
-            console.error('Error updating user to pro:', error);
+            console.error('❌ Error updating user to pro:', error);
           }
+        } else {
+          console.log('⚠️ Payment not completed or no customer email:', {
+            paymentStatus: session.payment_status,
+            hasCustomerEmail: !!session.customer_details?.email
+          });
         }
-
-        // Payment details logged
         break;
 
       case 'customer.subscription.created':
         const subscription = event.data.object;
-        // Subscription created
+        console.log('📅 Subscription created:', {
+          subscriptionId: subscription.id,
+          status: subscription.status,
+          customerId: subscription.customer
+        });
 
         // Update user to pro if subscription was created
         if (subscription.status === 'active' && subscription.customer) {
           try {
             const customer = await stripeService.stripe.customers.retrieve(subscription.customer);
+            console.log('👤 Customer retrieved:', {
+              customerId: customer.id,
+              customerEmail: customer.email
+            });
+
             if (customer.email) {
               const user = await User.findOne({ email: customer.email });
-              if (user && user.userType !== 'pro') {
-                user.userType = 'pro';
-                await user.save();
-                // User upgraded to pro via subscription
 
-                // Send welcome email to new pro member
-                try {
-                  await sendProWelcomeEmail(user);
-                  // Welcome email sent
-                } catch (emailError) {
-                  console.error('Failed to send pro welcome email:', emailError);
-                  // Don't fail the webhook if email fails
+              if (user) {
+                console.log('👤 User found for subscription:', {
+                  userId: user._id,
+                  currentUserType: user.userType,
+                  email: user.email
+                });
+
+                if (user.userType !== 'pro') {
+                  user.userType = 'pro';
+                  await user.save();
+                  console.log('✅ User upgraded to pro via subscription');
+
+                  // Send welcome email to new pro member
+                  try {
+                    await sendProWelcomeEmail(user);
+                    console.log('📧 Pro welcome email sent successfully');
+                  } catch (emailError) {
+                    console.error('❌ Failed to send pro welcome email:', emailError);
+                    // Don't fail the webhook if email fails
+                  }
+                } else {
+                  console.log('ℹ️ User is already pro, no update needed');
                 }
+              } else {
+                console.log('❌ No user found for subscription email:', customer.email);
               }
+            } else {
+              console.log('❌ No customer email found for subscription');
             }
           } catch (error) {
-            console.error('Error updating user to pro via subscription:', error);
+            console.error('❌ Error updating user to pro via subscription:', error);
           }
         }
         break;
 
       case 'customer.subscription.updated':
         const updatedSubscription = event.data.object;
-        // Subscription updated
+        console.log('📅 Subscription updated:', {
+          subscriptionId: updatedSubscription.id,
+          status: updatedSubscription.status,
+          customerId: updatedSubscription.customer
+        });
 
         // Update user status based on subscription status
         if (updatedSubscription.customer) {
           try {
             const customer = await stripeService.stripe.customers.retrieve(updatedSubscription.customer);
+            console.log('👤 Customer retrieved for subscription update:', {
+              customerId: customer.id,
+              customerEmail: customer.email
+            });
+
             if (customer.email) {
               const user = await User.findOne({ email: customer.email });
+
               if (user) {
+                console.log('👤 User found for subscription update:', {
+                  userId: user._id,
+                  currentUserType: user.userType,
+                  email: user.email
+                });
+
                 if (updatedSubscription.status === 'active' && user.userType !== 'pro') {
                   user.userType = 'pro';
                   await user.save();
-                  // User upgraded to pro via subscription update
+                  console.log('✅ User upgraded to pro via subscription update');
 
                   // Send welcome email to new pro member
                   try {
                     await sendProWelcomeEmail(user);
-                    // Welcome email sent
+                    console.log('📧 Pro welcome email sent successfully');
                   } catch (emailError) {
-                    console.error('Failed to send pro welcome email:', emailError);
+                    console.error('❌ Failed to send pro welcome email:', emailError);
                     // Don't fail the webhook if email fails
                   }
                 } else if (updatedSubscription.status === 'canceled' && user.userType === 'pro') {
                   user.userType = 'basic';
                   await user.save();
-                  // User downgraded to basic via subscription cancellation
+                  console.log('⬇️ User downgraded to basic via subscription cancellation');
+                } else {
+                  console.log('ℹ️ No user type change needed for subscription update');
                 }
+              } else {
+                console.log('❌ No user found for subscription update email:', customer.email);
               }
+            } else {
+              console.log('❌ No customer email found for subscription update');
             }
           } catch (error) {
-            console.error('Error updating user via subscription update:', error);
+            console.error('❌ Error updating user via subscription update:', error);
           }
         }
         break;
 
       case 'customer.subscription.deleted':
         const deletedSubscription = event.data.object;
-        // Subscription deleted
+        console.log('📅 Subscription deleted:', {
+          subscriptionId: deletedSubscription.id,
+          customerId: deletedSubscription.customer
+        });
 
         // Downgrade user to basic if subscription was deleted
         if (deletedSubscription.customer) {
           try {
             const customer = await stripeService.stripe.customers.retrieve(deletedSubscription.customer);
+            console.log('👤 Customer retrieved for subscription deletion:', {
+              customerId: customer.id,
+              customerEmail: customer.email
+            });
+
             if (customer.email) {
               const user = await User.findOne({ email: customer.email });
+
               if (user && user.userType === 'pro') {
                 user.userType = 'basic';
                 await user.save();
-                // User downgraded to basic via subscription deletion
+                console.log('⬇️ User downgraded to basic via subscription deletion');
+              } else {
+                console.log('ℹ️ No user found or user not pro for subscription deletion');
               }
+            } else {
+              console.log('❌ No customer email found for subscription deletion');
             }
           } catch (error) {
-            console.error('Error downgrading user via subscription deletion:', error);
+            console.error('❌ Error downgrading user via subscription deletion:', error);
           }
         }
         break;
 
       default:
-        // Unhandled event type
+        console.log('ℹ️ Unhandled webhook event type:', event.type);
     }
 
+    console.log('✅ Webhook processed successfully');
     res.status(200).json({ received: true });
 
   } catch (error) {
-    console.error('Webhook error:', error);
+    console.error('❌ Webhook error:', error);
     res.status(400).json({
       error: 'Webhook Error',
       message: error.message
