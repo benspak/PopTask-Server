@@ -226,6 +226,22 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
     // Reset login attempts on successful login
     await user.resetLoginAttempts();
 
+    // Check if email is verified
+    if (!user.isEmailVerified) {
+      // Generate tokens even for unverified users so they can access the verification prompt
+      const token = generateToken(user._id);
+      const refreshToken = generateRefreshToken(user._id);
+
+      return res.status(403).json({
+        error: 'Email verification required',
+        message: 'Please verify your email address before accessing the app. Check your email for a verification link.',
+        requiresEmailVerification: true,
+        user: user.toPublicJSON(),
+        token,
+        refreshToken
+      });
+    }
+
     // Generate tokens
     const token = generateToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
