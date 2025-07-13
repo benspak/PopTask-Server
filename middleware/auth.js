@@ -270,7 +270,7 @@ const requireSharedAuth = async (req, res, next) => {
       });
     }
 
-    console.error('Shared auth middleware error:', error);
+
     return res.status(500).json({
       success: false,
       error: 'Authentication error. Please try again.'
@@ -341,7 +341,6 @@ const checkUsernameAccess = (resourceModel) => {
       req.hasUsernameAccess = false;
       next();
     } catch (error) {
-      console.error('Username access check error:', error);
       return res.status(500).json({
         success: false,
         error: 'Failed to check username access'
@@ -385,7 +384,6 @@ const checkEmailAccess = (resourceModel) => {
       req.hasEmailAccess = false;
       next();
     } catch (error) {
-      console.error('Email access check error:', error);
       return res.status(500).json({
         success: false,
         error: 'Failed to check email access'
@@ -454,7 +452,6 @@ const requireOwnershipOrUsernameAccess = (resourceModel) => {
         message: 'You do not have permission to access this resource'
       });
     } catch (error) {
-      console.error('requireOwnershipOrUsernameAccess error:', error);
       return res.status(500).json({
         error: 'Server error',
         message: 'Failed to verify resource access'

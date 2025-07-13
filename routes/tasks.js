@@ -498,7 +498,9 @@ router.post('/:id/share', requireOwnership(Task), async (req, res) => {
           task.title,
           inviter,
           shareUrl
-        ).catch(err => console.error('Failed to send shared access email:', err));
+        ).catch(err => {
+        // Failed to send shared access email
+      });
       });
     }
 
@@ -597,7 +599,7 @@ router.post('/:id/stop-timer', requireOwnership(Task), async (req, res) => {
     if (task.timeTracking.startTime && !isNaN(new Date(task.timeTracking.startTime).getTime())) {
       sessionDuration = Math.floor((endTime - new Date(task.timeTracking.startTime)) / 1000); // Duration in seconds
     } else {
-      console.warn('Warning: startTime is invalid or null for task', task._id);
+
       sessionDuration = 0;
     }
 
@@ -751,7 +753,7 @@ router.post('/:id/leave', authenticate, requireOwnershipOrUsernameAccess(Task), 
 
 // Error handling middleware
 const handleError = (error, res, operation = 'operation') => {
-  console.error(`Error ${operation}:`, error);
+
   res.status(500).json({
     success: false,
     error: 'Internal server error',

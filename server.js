@@ -30,21 +30,18 @@ const connectDB = async () => {
       useUnifiedTopology: true,
     });
 
-    console.log('✅ MongoDB Connected');
-
     // Handle connection events
     mongoose.connection.on('error', (err) => {
       console.error('❌ MongoDB connection error:', err.message);
     });
 
     mongoose.connection.on('disconnected', () => {
-      console.log('⚠️ MongoDB disconnected');
+      // MongoDB disconnected
     });
 
     // Graceful shutdown
     process.on('SIGINT', async () => {
       await mongoose.connection.close();
-      console.log('MongoDB connection closed');
       process.exit(0);
     });
 
@@ -148,7 +145,7 @@ const startServer = async () => {
 
     // Then start the server
     app.listen(PORT, () => {
-          console.log(`🚀 Server running on port ${PORT}`);
+      // Server started successfully
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error.message);

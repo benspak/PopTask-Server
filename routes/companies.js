@@ -9,7 +9,7 @@ const { validateCompanyEmail } = require('../utils/domainValidation');
 
 // Error handling helper
 const handleError = (error, res, operation) => {
-  console.error(`Error ${operation}:`, error);
+
 
   if (error.name === 'ValidationError') {
     return res.status(400).json({
@@ -414,7 +414,7 @@ router.post('/', authenticate, validateCompany, async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      console.log('Validation errors:', errors.array());
+
       return res.status(400).json({
         success: false,
         error: 'Validation error',
@@ -425,18 +425,6 @@ router.post('/', authenticate, validateCompany, async (req, res) => {
     const { name, description, website, industry, size, founded, location, contact, social, logo } = req.body;
 
     // Debug logging
-    console.log('Creating company with data:', {
-      name,
-      description,
-      website,
-      industry,
-      size,
-      founded,
-      location,
-      contact,
-      social,
-      logo: logo ? 'logo object present' : 'no logo'
-    });
 
     // Check company limits for basic users
     const userType = req.user.userType || 'basic';
@@ -489,8 +477,7 @@ router.post('/', authenticate, validateCompany, async (req, res) => {
       data: savedCompany,
       message: 'Company created successfully'
     });
-  } catch (error) {
-    console.error('Error creating company:', error);
+      } catch (error) {
     handleError(error, res, 'creating company');
   }
 });

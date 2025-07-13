@@ -5,7 +5,7 @@ const router = express.Router();
 
 // Helper function to handle errors
 const handleError = (error, res, operation) => {
-  console.error(`Error ${operation}:`, error);
+
 
   if (error.name === 'ValidationError') {
     return res.status(400).json({

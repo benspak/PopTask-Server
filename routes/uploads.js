@@ -109,15 +109,13 @@ const checkForDuplicateFile = async (taskId, fileHash, originalName) => {
     }
 
     return null;
-  } catch (error) {
-    console.error('Error checking for duplicate files:', error);
+      } catch (error) {
     return null;
   }
 };
 
 // Utility function to handle errors consistently
 const handleError = (error, res, operation = 'operation') => {
-  console.error(`Error ${operation}:`, error.message);
 
   const isProduction = process.env.NODE_ENV === 'production';
 

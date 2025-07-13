@@ -217,8 +217,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
     }
     res.status(200).json({ received: true });
 
-  } catch (error) {
-    console.error('❌ Webhook error:', error);
+      } catch (error) {
     res.status(400).json({
       error: 'Webhook Error',
       message: error.message
@@ -248,12 +247,11 @@ router.get('/verify-session/:sessionId', authenticate, async (req, res) => {
               await sendProWelcomeEmail(user);
               // Welcome email sent
             } catch (emailError) {
-              console.error('Failed to send pro welcome email:', emailError);
+              // Failed to send pro welcome email
               // Don't fail the verification if email fails
             }
           }
-        } catch (error) {
-          console.error('Error updating user to pro via session verification:', error);
+            } catch (error) {
         }
       }
 
@@ -269,8 +267,7 @@ router.get('/verify-session/:sessionId', authenticate, async (req, res) => {
       });
     }
 
-  } catch (error) {
-    console.error('Payment verification error:', error);
+      } catch (error) {
     res.status(500).json({
       error: 'Server Error',
       message: 'Failed to verify payment. Please try again later.'

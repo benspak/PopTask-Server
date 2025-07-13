@@ -150,7 +150,7 @@ router.post('/register', authLimiter, validateRegistration, handleValidationErro
     try {
       await sendVerificationEmail(user, verificationUrl);
     } catch (emailError) {
-      console.error('Failed to send verification email:', emailError);
+              // Failed to send verification email
       // Don't fail registration if email fails
     }
 
@@ -166,7 +166,6 @@ router.post('/register', authLimiter, validateRegistration, handleValidationErro
     });
 
   } catch (error) {
-    console.error('Registration error:', error);
     res.status(500).json({
       error: 'Registration failed',
       message: 'Failed to create user account'
@@ -256,7 +255,6 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
     });
 
   } catch (error) {
-    console.error('❌ Login error:', error);
     res.status(500).json({
       error: 'Login failed',
       message: 'Failed to authenticate user'
@@ -278,7 +276,6 @@ router.post('/logout', authenticate, async (req, res) => {
       message: 'Logged out successfully'
     });
   } catch (error) {
-    console.error('Logout error:', error);
     res.status(500).json({
       error: 'Logout failed',
       message: 'Failed to logout'
@@ -349,7 +346,6 @@ router.post('/refresh', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Token refresh error:', error);
     res.status(401).json({
       error: 'Token refresh failed',
       message: 'Invalid or expired refresh token'
@@ -366,7 +362,6 @@ router.get('/me', authenticate, async (req, res) => {
       user: req.user.toPublicJSON()
     });
   } catch (error) {
-    console.error('Get profile error:', error);
     res.status(500).json({
       error: 'Failed to get profile',
       message: 'Failed to retrieve user profile'
@@ -415,7 +410,6 @@ router.put('/profile', authenticate, requireEmailVerification, validateProfileUp
     });
 
   } catch (error) {
-    console.error('Profile update error:', error);
     res.status(500).json({
       error: 'Profile update failed',
       message: 'Failed to update user profile'
@@ -450,7 +444,6 @@ router.put('/profile-picture', authenticate, requireEmailVerification, async (re
     });
 
   } catch (error) {
-    console.error('Profile picture update error:', error);
     res.status(500).json({
       error: 'Profile picture update failed',
       message: 'Failed to update profile picture'
@@ -483,7 +476,6 @@ router.put('/change-password', authenticate, requireEmailVerification, validateP
     });
 
   } catch (error) {
-    console.error('Password change error:', error);
     res.status(500).json({
       error: 'Password change failed',
       message: 'Failed to change password'
@@ -530,7 +522,6 @@ router.post('/verify-email', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Email verification error:', error);
     res.status(500).json({
       error: 'Email verification failed',
       message: 'Failed to verify email'
@@ -581,7 +572,6 @@ router.post('/resend-verification', authLimiter, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Resend verification error:', error);
     res.status(500).json({
       error: 'Failed to resend verification',
       message: 'Failed to send verification email'
@@ -624,7 +614,6 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Forgot password error:', error);
     res.status(500).json({
       error: 'Password reset failed',
       message: 'Failed to process password reset request'
@@ -670,7 +659,6 @@ router.post('/reset-password', validatePasswordChange.slice(1), handleValidation
     });
 
   } catch (error) {
-    console.error('Password reset error:', error);
     res.status(500).json({
       error: 'Password reset failed',
       message: 'Failed to reset password'
@@ -721,7 +709,6 @@ router.get('/users', authenticate, requireAdmin, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get users error:', error);
     res.status(500).json({
       error: 'Failed to get users',
       message: 'Failed to retrieve user list'
@@ -759,7 +746,6 @@ router.delete('/users/:id', authenticate, requireAdmin, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Delete user error:', error);
     res.status(500).json({
       error: 'Failed to delete user',
       message: 'Failed to delete user account'
@@ -802,7 +788,6 @@ router.put('/users/:id/status', authenticate, requireAdmin, async (req, res) => 
     });
 
   } catch (error) {
-    console.error('Update user status error:', error);
     res.status(500).json({
       error: 'Failed to update user status',
       message: 'Failed to update user account status'
@@ -834,7 +819,6 @@ router.get('/profile/:username', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get public profile error:', error);
     res.status(500).json({
       error: 'Failed to get profile',
       message: 'Failed to retrieve user profile'
@@ -866,7 +850,6 @@ router.get('/users/:username', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get public user profile error:', error);
     res.status(500).json({
       error: 'Failed to get profile',
       message: 'Failed to retrieve user profile'
@@ -885,7 +868,6 @@ router.get('/validate', authenticate, async (req, res) => {
       user: req.user.toPublicJSON()
     });
   } catch (error) {
-    console.error('❌ Token validation error:', error);
     res.status(401).json({
       valid: false,
       error: 'Token validation failed',

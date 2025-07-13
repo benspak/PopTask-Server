@@ -58,8 +58,7 @@ router.post('/', feedbackLimiter, validateFeedback, async (req, res) => {
       message: 'Feedback sent successfully'
     });
 
-  } catch (error) {
-    console.error('Feedback submission error:', error);
+      } catch (error) {
     res.status(500).json({
       error: 'Server Error',
       message: 'Failed to send feedback. Please try again later.'

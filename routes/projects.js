@@ -508,7 +508,9 @@ router.post('/:id/share', requireOwnership(Project), async (req, res) => {
           project.name,
           inviter,
           shareUrl
-        ).catch(err => console.error('Failed to send shared access email:', err));
+        ).catch(err => {
+        // Failed to send shared access email
+      });
       });
     }
 
@@ -613,7 +615,7 @@ router.post('/:id/leave', authenticate, requireOwnershipOrUsernameAccess(Project
 
 // Error handling middleware
 const handleError = (error, res, operation = 'operation') => {
-  console.error(`Error ${operation}:`, error);
+
   res.status(500).json({
     success: false,
     error: 'Internal server error',
