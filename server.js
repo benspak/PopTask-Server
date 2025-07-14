@@ -19,6 +19,7 @@ const companyRoutes = require('./routes/companies');
 const teamRoutes = require('./routes/teams');
 const proposalTemplateRoutes = require('./routes/proposalTemplates');
 const jobRoutes = require('./routes/jobs');
+const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -95,6 +96,7 @@ app.use('/api/companies', companyRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/proposal-templates', proposalTemplateRoutes);
 app.use('/api/jobs', jobRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
