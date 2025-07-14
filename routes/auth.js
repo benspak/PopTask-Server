@@ -358,10 +358,21 @@ router.post('/refresh', async (req, res) => {
 // @access  Private
 router.get('/me', authenticate, async (req, res) => {
   try {
+    // Ensure we have a proper Mongoose document
+    const user = await User.findById(req.user._id).select('-password');
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User profile not found'
+      });
+    }
+
     res.json({
-      user: req.user.toPublicJSON()
+      user: user.toPublicJSON()
     });
   } catch (error) {
+    console.error('Error in /auth/me:', error);
     res.status(500).json({
       error: 'Failed to get profile',
       message: 'Failed to retrieve user profile'
@@ -398,11 +409,21 @@ router.put('/profile', authenticate, requireEmailVerification, validateProfileUp
     if (timezone !== undefined) updates.timezone = timezone;
 
     // Update user
-    const updatedUser = await User.findByIdAndUpdate(
+    await User.findByIdAndUpdate(
       req.user._id,
       updates,
       { new: true, runValidators: true }
-    ).select('-password');
+    );
+
+    // Get the updated user as a proper Mongoose document
+    const updatedUser = await User.findById(req.user._id).select('-password');
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User profile not found after update'
+      });
+    }
 
     res.json({
       message: 'Profile updated successfully',
@@ -410,6 +431,7 @@ router.put('/profile', authenticate, requireEmailVerification, validateProfileUp
     });
 
   } catch (error) {
+    console.error('Error in profile update:', error);
     res.status(500).json({
       error: 'Profile update failed',
       message: 'Failed to update user profile'
@@ -432,11 +454,21 @@ router.put('/profile-picture', authenticate, requireEmailVerification, async (re
     }
 
     // Update user profile picture
-    const updatedUser = await User.findByIdAndUpdate(
+    await User.findByIdAndUpdate(
       req.user._id,
       { profilePicture },
       { new: true, runValidators: true }
-    ).select('-password');
+    );
+
+    // Get the updated user as a proper Mongoose document
+    const updatedUser = await User.findById(req.user._id).select('-password');
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        error: 'User not found',
+        message: 'User profile not found after update'
+      });
+    }
 
     res.json({
       message: 'Profile picture updated successfully',
@@ -444,6 +476,7 @@ router.put('/profile-picture', authenticate, requireEmailVerification, async (re
     });
 
   } catch (error) {
+    console.error('Error in profile picture update:', error);
     res.status(500).json({
       error: 'Profile picture update failed',
       message: 'Failed to update profile picture'

@@ -82,6 +82,8 @@ const authenticate = async (req, res, next) => {
     }
 
     // Check if email is verified for all authenticated routes
+    // TEMPORARILY DISABLED FOR DEVELOPMENT - REMOVE THIS COMMENT BLOCK IN PRODUCTION
+    /*
     if (!user.isEmailVerified) {
       return res.status(403).json({
         error: 'Email verification required',
@@ -90,6 +92,7 @@ const authenticate = async (req, res, next) => {
         user: user.toPublicJSON()
       });
     }
+    */
 
     // Add user to request object
     req.user = user;
