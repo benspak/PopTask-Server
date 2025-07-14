@@ -150,6 +150,48 @@ const validateCompany = [
       return true;
     })
     .withMessage('Facebook must be a valid URL'),
+  body('social.github')
+    .optional()
+    .custom((value) => {
+      if (value && value.trim() !== '') {
+        try {
+          new URL(value);
+          return true;
+        } catch {
+          throw new Error('GitHub must be a valid URL');
+        }
+      }
+      return true;
+    })
+    .withMessage('GitHub must be a valid URL'),
+  body('social.x')
+    .optional()
+    .custom((value) => {
+      if (value && value.trim() !== '') {
+        try {
+          new URL(value);
+          return true;
+        } catch {
+          throw new Error('X (Twitter) must be a valid URL');
+        }
+      }
+      return true;
+    })
+    .withMessage('X (Twitter) must be a valid URL'),
+  body('social.instagram')
+    .optional()
+    .custom((value) => {
+      if (value && value.trim() !== '') {
+        try {
+          new URL(value);
+          return true;
+        } catch {
+          throw new Error('Instagram must be a valid URL');
+        }
+      }
+      return true;
+    })
+    .withMessage('Instagram must be a valid URL'),
   body('logo')
     .optional()
     .custom((value) => {
@@ -458,7 +500,10 @@ router.post('/', authenticate, validateCompany, async (req, res) => {
       social: {
         linkedin: social?.linkedin?.trim() || '',
         twitter: social?.twitter?.trim() || '',
-        facebook: social?.facebook?.trim() || ''
+        facebook: social?.facebook?.trim() || '',
+        github: social?.github?.trim() || '',
+        x: social?.x?.trim() || '',
+        instagram: social?.instagram?.trim() || ''
       },
       logo: logo || {
         dataUrl: '',
@@ -532,7 +577,10 @@ router.put('/:id', authenticate, validateCompany, async (req, res) => {
       company.social = {
         linkedin: social.linkedin?.trim() || '',
         twitter: social.twitter?.trim() || '',
-        facebook: social.facebook?.trim() || ''
+        facebook: social.facebook?.trim() || '',
+        github: social.github?.trim() || '',
+        x: social.x?.trim() || '',
+        instagram: social.instagram?.trim() || ''
       };
     }
     if (logo !== undefined) company.logo = logo;

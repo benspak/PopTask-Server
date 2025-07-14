@@ -75,6 +75,18 @@ const companySchema = new mongoose.Schema({
     facebook: {
       type: String,
       trim: true
+    },
+    github: {
+      type: String,
+      trim: true
+    },
+    x: {
+      type: String,
+      trim: true
+    },
+    instagram: {
+      type: String,
+      trim: true
     }
   },
   logo: {

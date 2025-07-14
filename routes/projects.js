@@ -340,7 +340,7 @@ router.post('/', async (req, res) => {
       name: normalizedName,
       description: description || '',
       color: color || '#3182CE',
-      clientId: clientId || null
+      clientId: clientId === '' ? null : clientId
     });
 
     const savedProject = await newProject.save();
@@ -386,7 +386,7 @@ router.put('/:id', authenticate, requireOwnershipOrUsernameAccess(Project), asyn
 
     if (description !== undefined) project.description = description;
     if (color !== undefined) project.color = color;
-    if (clientId !== undefined) project.clientId = clientId;
+    if (clientId !== undefined) project.clientId = clientId === '' ? null : clientId;
 
     const updatedProject = await project.save();
 
