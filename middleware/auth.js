@@ -11,8 +11,8 @@ const generateToken = (userId) => {
     JWT_SECRET,
     {
       expiresIn: '15m', // 15 minutes for high security
-      issuer: 'poptask-api',
-      audience: 'poptask-users'
+      issuer: 'popvia-api',
+      audience: 'popvia-users'
     }
   );
 };
@@ -24,8 +24,8 @@ const generateRefreshToken = (userId) => {
     JWT_SECRET,
     {
       expiresIn: '7d', // 7 days
-      issuer: 'poptask-api',
-      audience: 'poptask-users'
+      issuer: 'popvia-api',
+      audience: 'popvia-users'
     }
   );
 };
@@ -34,8 +34,8 @@ const generateRefreshToken = (userId) => {
 const verifyToken = (token) => {
   try {
     return jwt.verify(token, JWT_SECRET, {
-      issuer: 'poptask-api',
-      audience: 'poptask-users'
+      issuer: 'popvia-api',
+      audience: 'popvia-users'
     });
   } catch (error) {
     throw new Error('Invalid token');

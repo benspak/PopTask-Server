@@ -28,7 +28,7 @@ async function createProSubscriptionLink(email = null) {
       product = await stripe.products.retrieve(process.env.STRIPE_PRO_PRODUCT_ID);
     } else {
       product = await stripe.products.create({
-        name: 'PopTask Pro',
+        name: 'PopVia Pro',
         description: 'Unlimited tasks, projects, clients, and priority support',
         metadata: { type: 'pro_subscription' }
       });
@@ -95,7 +95,7 @@ async function createProOneTimePaymentLink(email = null) {
       product = await stripe.products.retrieve(process.env.STRIPE_PRO_ONETIME_PRODUCT_ID);
     } else {
       product = await stripe.products.create({
-        name: 'PopTask Pro - One Time',
+        name: 'PopVia Pro - One Time',
         description: 'One-time Pro access with unlimited features',
         metadata: { type: 'pro_onetime' }
       });

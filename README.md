@@ -1,6 +1,6 @@
-# PopTask Backend API
+# PopVia Backend API
 
-A production-ready Node.js/Express backend for the PopTask application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, collaboration tools, shared content management, company verification, invoice processing, and payment integration.
+A production-ready Node.js/Express backend for the PopVia application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, collaboration tools, shared content management, company verification, invoice processing, and payment integration.
 
 ## 💰 Business Value
 
@@ -76,11 +76,11 @@ EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USER=your-email@gmail.com
 EMAIL_PASS=your-app-password
-EMAIL_FROM=PopTask <noreply@poptask.me>
+EMAIL_FROM=PopVia <noreply@popvia.me>
 
 # Email Configuration
 RESEND_API_KEY=your-resend-api-key-here
-RESEND_FROM=noreply@poptask.me
+RESEND_FROM=noreply@popvia.me
 
 # Stripe Configuration
 STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
@@ -117,7 +117,7 @@ npm start
 npm ci --only=production
 
 # Start with PM2
-pm2 start server.js --name "poptask-backend"
+pm2 start server.js --name "popvia-backend"
 
 # Or start directly
 npm start
@@ -128,14 +128,14 @@ npm start
 ### Build and Run
 ```bash
 # Build the image
-docker build -t poptask-backend .
+docker build -t popvia-backend .
 
 # Run with environment file
 docker run -d \
-  --name poptask-backend \
+  --name popvia-backend \
   -p 3001:3001 \
   --env-file .env \
-  poptask-backend
+  popvia-backend
 ```
 
 ### Docker Compose
@@ -534,7 +534,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 **Built with ❤️ for productive task management**
 
-*PopTask Backend - Powering productivity since 2025*
+*PopVia Backend - Powering productivity since 2025*
 
 ## Email Features
 
@@ -548,7 +548,7 @@ The application sends several types of emails using Resend:
 
 ### Pro Welcome Email
 
-When a user upgrades to PopTask Pro, they automatically receive a welcome email that includes:
+When a user upgrades to PopVia Pro, they automatically receive a welcome email that includes:
 
 - Congratulations message
 - Overview of pro features (unlimited tasks, team collaboration, priority support)

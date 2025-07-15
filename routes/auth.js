@@ -305,8 +305,8 @@ router.post('/refresh', async (req, res) => {
 
     // Verifying refresh token
     const decoded = jwt.verify(refreshToken, JWT_SECRET, {
-      issuer: 'poptask-api',
-      audience: 'poptask-users'
+      issuer: 'popvia-api',
+      audience: 'popvia-users'
     });
 
     // Token decoded successfully

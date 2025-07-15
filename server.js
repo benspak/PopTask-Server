@@ -61,7 +61,7 @@ const connectDB = async () => {
 app.use(helmet());
 
 // Allow configuration via env var, fallback to common defaults
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://poptask.me,https://www.poptask.me,http://localhost:5173,http://localhost:5174,http://localhost:3000')
+const allowedOrigins = (process.env.ALLOWED_ORIGINS)
   .split(',');
 
 app.use(cors({

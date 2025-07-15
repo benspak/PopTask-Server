@@ -11,14 +11,14 @@ if (!process.env.RESEND_API_KEY) {
 // Email verification template
 const createVerificationEmail = (user, verificationUrl) => {
   return {
-    subject: 'Verify Your PopTask Account',
+    subject: 'Verify Your PopVia Account',
     html: `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Verify Your PopTask Account</title>
+        <title>Verify Your PopVia Account</title>
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -31,11 +31,11 @@ const createVerificationEmail = (user, verificationUrl) => {
       <body>
         <div class="container">
           <div class="header">
-            <h1>Welcome to PopTask!</h1>
+            <h1>Welcome to PopVia!</h1>
           </div>
           <div class="content">
             <h2>Hi ${user.firstName},</h2>
-            <p>Thank you for creating your PopTask account! To get started, please verify your email address by clicking the button below:</p>
+            <p>Thank you for creating your PopVia account! To get started, please verify your email address by clicking the button below:</p>
 
             <a href="${verificationUrl}" class="button">Verify Email Address</a>
 
@@ -44,10 +44,10 @@ const createVerificationEmail = (user, verificationUrl) => {
 
             <p>This verification link will expire in 24 hours.</p>
 
-            <p>If you didn't create a PopTask account, you can safely ignore this email.</p>
+            <p>If you didn't create a PopVia account, you can safely ignore this email.</p>
           </div>
           <div class="footer">
-            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>© 2024 PopVia. All rights reserved.</p>
             <p>This email was sent to ${user.email}</p>
           </div>
         </div>
@@ -55,19 +55,19 @@ const createVerificationEmail = (user, verificationUrl) => {
       </html>
     `,
     text: `
-      Welcome to PopTask!
+      Welcome to PopVia!
 
       Hi ${user.firstName},
 
-      Thank you for creating your PopTask account! To get started, please verify your email address by visiting this link:
+      Thank you for creating your PopVia account! To get started, please verify your email address by visiting this link:
 
       ${verificationUrl}
 
       This verification link will expire in 24 hours.
 
-      If you didn't create a PopTask account, you can safely ignore this email.
+      If you didn't create a PopVia account, you can safely ignore this email.
 
-      © 2024 PopTask. All rights reserved.
+      © 2024 PopVia. All rights reserved.
     `
   };
 };
@@ -75,14 +75,14 @@ const createVerificationEmail = (user, verificationUrl) => {
 // Password reset template
 const createPasswordResetEmail = (user, resetUrl) => {
   return {
-    subject: 'Reset Your PopTask Password',
+    subject: 'Reset Your PopVia Password',
     html: `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Reset Your PopTask Password</title>
+        <title>Reset Your PopVia Password</title>
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -99,7 +99,7 @@ const createPasswordResetEmail = (user, resetUrl) => {
           </div>
           <div class="content">
             <h2>Hi ${user.firstName},</h2>
-            <p>We received a request to reset your PopTask password. Click the button below to create a new password:</p>
+            <p>We received a request to reset your PopVia password. Click the button below to create a new password:</p>
 
             <a href="${resetUrl}" class="button">Reset Password</a>
 
@@ -111,7 +111,7 @@ const createPasswordResetEmail = (user, resetUrl) => {
             <p>If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.</p>
           </div>
           <div class="footer">
-            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>© 2024 PopVia. All rights reserved.</p>
             <p>This email was sent to ${user.email}</p>
           </div>
         </div>
@@ -123,7 +123,7 @@ const createPasswordResetEmail = (user, resetUrl) => {
 
       Hi ${user.firstName},
 
-      We received a request to reset your PopTask password. Visit this link to create a new password:
+      We received a request to reset your PopVia password. Visit this link to create a new password:
 
       ${resetUrl}
 
@@ -131,7 +131,7 @@ const createPasswordResetEmail = (user, resetUrl) => {
 
       If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.
 
-      © 2024 PopTask. All rights reserved.
+      © 2024 PopVia. All rights reserved.
     `
   };
 };
@@ -139,14 +139,14 @@ const createPasswordResetEmail = (user, resetUrl) => {
 // Shared access granted template
 const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inviter, shareUrl) => {
   return {
-    subject: `You've been given access to a ${resourceType} on PopTask!`,
+    subject: `You've been given access to a ${resourceType} on PopVia!`,
     html: `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>PopTask Shared Access</title>
+        <title>PopVia Shared Access</title>
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -159,19 +159,19 @@ const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inv
       <body>
         <div class="container">
           <div class="header">
-            <h1>PopTask Shared Access</h1>
+            <h1>PopVia Shared Access</h1>
           </div>
           <div class="content">
             <h2>Hello!</h2>
-            <p><strong>${inviter}</strong> has given you editing access to the following ${resourceType} on PopTask:</p>
+            <p><strong>${inviter}</strong> has given you editing access to the following ${resourceType} on PopVia:</p>
             <p style="font-size: 18px; font-weight: bold;">${resourceName}</p>
             <a href="${shareUrl}" class="button">View ${resourceType.charAt(0).toUpperCase() + resourceType.slice(1)}</a>
             <p>If the button doesn't work, copy and paste this link into your browser:</p>
             <p style="word-break: break-all; color: #666;">${shareUrl}</p>
-            <p>If you don't have a PopTask account, you can register for free to access and edit this ${resourceType}.</p>
+            <p>If you don't have a PopVia account, you can register for free to access and edit this ${resourceType}.</p>
           </div>
           <div class="footer">
-            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>© 2024 PopVia. All rights reserved.</p>
             <p>This email was sent to ${recipientEmail}</p>
           </div>
         </div>
@@ -179,7 +179,7 @@ const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inv
       </html>
     `,
     text: `
-      PopTask Shared Access\n\n${inviter} has given you editing access to the following ${resourceType} on PopTask:\n\n${resourceName}\n\nView it here: ${shareUrl}\n\nIf you don't have a PopTask account, you can register for free to access and edit this ${resourceType}.\n\n© 2024 PopTask. All rights reserved.\nThis email was sent to ${recipientEmail}
+      PopVia Shared Access\n\n${inviter} has given you editing access to the following ${resourceType} on PopVia:\n\n${resourceName}\n\nView it here: ${shareUrl}\n\nIf you don't have a PopVia account, you can register for free to access and edit this ${resourceType}.\n\n© 2024 PopVia. All rights reserved.\nThis email was sent to ${recipientEmail}
     `
   };
 };
@@ -187,14 +187,14 @@ const createSharedAccessEmail = (recipientEmail, resourceType, resourceName, inv
 // Company verification template
 const createCompanyVerificationEmail = (company, verificationUrl) => {
   return {
-    subject: `Verify ${company.name} on PopTask`,
+    subject: `Verify ${company.name} on PopVia`,
     html: `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Verify ${company.name} on PopTask</title>
+        <title>Verify ${company.name} on PopVia</title>
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -212,7 +212,7 @@ const createCompanyVerificationEmail = (company, verificationUrl) => {
           </div>
           <div class="content">
             <h2>Hello!</h2>
-            <p>You've been asked to verify the following company on PopTask:</p>
+            <p>You've been asked to verify the following company on PopVia:</p>
 
             <div class="company-info">
               <h3 style="margin-top: 0;">${company.name}</h3>
@@ -233,7 +233,7 @@ const createCompanyVerificationEmail = (company, verificationUrl) => {
 
             <p><strong>What happens when you verify?</strong></p>
             <ul>
-              <li>The company will be marked as verified on PopTask</li>
+              <li>The company will be marked as verified on PopVia</li>
               <li>It will appear in search results with a verified badge</li>
               <li>Other users will trust this company's legitimacy</li>
             </ul>
@@ -241,7 +241,7 @@ const createCompanyVerificationEmail = (company, verificationUrl) => {
             <p>If you don't recognize this company or believe this is an error, you can safely ignore this email.</p>
           </div>
           <div class="footer">
-            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>© 2024 PopVia. All rights reserved.</p>
             <p>This email was sent to ${company.contact.email}</p>
           </div>
         </div>
@@ -253,7 +253,7 @@ const createCompanyVerificationEmail = (company, verificationUrl) => {
 
       Hello!
 
-      You've been asked to verify the following company on PopTask:
+      You've been asked to verify the following company on PopVia:
 
       Company: ${company.name}
       ${company.description ? `Description: ${company.description}` : ''}
@@ -268,13 +268,13 @@ const createCompanyVerificationEmail = (company, verificationUrl) => {
       This verification link will expire in 24 hours.
 
       What happens when you verify?
-      - The company will be marked as verified on PopTask
+      - The company will be marked as verified on PopVia
       - It will appear in search results with a verified badge
       - Other users will trust this company's legitimacy
 
       If you don't recognize this company or believe this is an error, you can safely ignore this email.
 
-      © 2024 PopTask. All rights reserved.
+      © 2024 PopVia. All rights reserved.
     `
   };
 };
@@ -287,7 +287,7 @@ const sendEmail = async (to, subject, html, text) => {
       throw new Error('RESEND_API_KEY is not configured. Please set up your email configuration.');
     }
 
-    const from = process.env.RESEND_FROM || 'noreply@poptask.me';
+    const from = process.env.RESEND_FROM || 'noreply@popvia.me';
     const response = await resend.emails.send({
       from,
       to,
@@ -335,14 +335,14 @@ const createFeedbackEmail = (feedbackData) => {
   const { subject, body, userAgent, ipAddress, timestamp } = feedbackData;
 
   return {
-    subject: `PopTask Feedback: ${subject}`,
+    subject: `PopVia Feedback: ${subject}`,
     html: `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>PopTask Feedback</title>
+        <title>PopVia Feedback</title>
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -356,7 +356,7 @@ const createFeedbackEmail = (feedbackData) => {
       <body>
         <div class="container">
           <div class="header">
-            <h1>PopTask Feedback</h1>
+            <h1>PopVia Feedback</h1>
           </div>
           <div class="content">
             <h2>New Feedback Received</h2>
@@ -373,15 +373,15 @@ const createFeedbackEmail = (feedbackData) => {
             </div>
           </div>
           <div class="footer">
-            <p>© 2024 PopTask. All rights reserved.</p>
-            <p>This feedback was submitted via the PopTask application.</p>
+            <p>© 2024 PopVia. All rights reserved.</p>
+            <p>This feedback was submitted via the PopVia application.</p>
           </div>
         </div>
       </body>
       </html>
     `,
     text: `
-      PopTask Feedback
+      PopVia Feedback
 
       Subject: ${subject}
 
@@ -392,7 +392,7 @@ const createFeedbackEmail = (feedbackData) => {
       IP Address: ${ipAddress}
       User Agent: ${userAgent}
 
-      © 2024 PopTask. All rights reserved.
+      © 2024 PopVia. All rights reserved.
     `
   };
 };
@@ -407,14 +407,14 @@ const sendFeedbackEmail = async (feedbackData) => {
 // Pro member welcome template
 const createProWelcomeEmail = (user) => {
   return {
-    subject: 'Welcome to PopTask Pro! 🎉',
+    subject: 'Welcome to PopVia Pro! 🎉',
     html: `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Welcome to PopTask Pro!</title>
+        <title>Welcome to PopVia Pro!</title>
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -429,12 +429,12 @@ const createProWelcomeEmail = (user) => {
       <body>
         <div class="container">
           <div class="header">
-            <h1>🎉 Welcome to PopTask Pro!</h1>
+            <h1>🎉 Welcome to PopVia Pro!</h1>
             <p style="font-size: 18px; margin-top: 10px;">You're now part of an elite group of productivity champions!</p>
           </div>
           <div class="content">
             <h2>Hi ${user.firstName},</h2>
-            <p>Congratulations on upgrading to PopTask Pro! You've just unlocked unlimited productivity potential. Here's what you now have access to:</p>
+            <p>Congratulations on upgrading to PopVia Pro! You've just unlocked unlimited productivity potential. Here's what you now have access to:</p>
 
             <div class="feature">
               <h3 style="margin-top: 0;">✨ Unlimited Everything</h3>
@@ -462,10 +462,10 @@ const createProWelcomeEmail = (user) => {
 
             <p>If you have any questions or need help getting started, just reply to this email. We're here to help you succeed!</p>
 
-            <p>Happy tasking,<br>The PopTask Team</p>
+            <p>Happy tasking,<br>The PopVia Team</p>
           </div>
           <div class="footer">
-            <p>© 2024 PopTask. All rights reserved.</p>
+            <p>© 2024 PopVia. All rights reserved.</p>
             <p>This email was sent to ${user.email}</p>
           </div>
         </div>
@@ -473,11 +473,11 @@ const createProWelcomeEmail = (user) => {
       </html>
     `,
     text: `
-      Welcome to PopTask Pro! 🎉
+      Welcome to PopVia Pro! 🎉
 
       Hi ${user.firstName},
 
-      Congratulations on upgrading to PopTask Pro! You've just unlocked unlimited productivity potential.
+      Congratulations on upgrading to PopVia Pro! You've just unlocked unlimited productivity potential.
 
       Here's what you now have access to:
 
@@ -497,9 +497,9 @@ const createProWelcomeEmail = (user) => {
       If you have any questions or need help getting started, just provide feedback or ask in the app!
 
       Happy tasking,
-      The PopTask Team
+      The PopVia Team
 
-      © 2025 PopTask. All rights reserved.
+      © 2025 PopVia. All rights reserved.
       This email was sent to ${user.email}
     `
   };
@@ -611,12 +611,12 @@ const createInvoiceEmail = (invoice, paymentLink) => {
             </div>
 
             <p style="margin-top: 30px; font-size: 14px; color: #666;">
-              This invoice was generated by PopTask. If you have any questions, please contact us.
+              This invoice was generated by PopVia. If you have any questions, please contact us.
             </p>
           </div>
           <div class="footer">
-            <p>© 2025 PopTask. All rights reserved.</p>
-            <p>This invoice was sent via PopTask</p>
+            <p>© 2025 PopVia. All rights reserved.</p>
+            <p>This invoice was sent via PopVia</p>
           </div>
         </div>
       </body>
@@ -640,7 +640,7 @@ const createInvoiceEmail = (invoice, paymentLink) => {
 
       Pay Now: ${paymentLink}
 
-      © 2025 PopTask. All rights reserved.
+      © 2025 PopVia. All rights reserved.
     `
   };
 };
