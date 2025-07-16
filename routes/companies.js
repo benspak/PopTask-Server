@@ -252,11 +252,6 @@ router.get('/', authenticate, async (req, res) => {
       if (industry) verifiedQuery.industry = industry;
       if (size) verifiedQuery.size = size;
 
-      // Only include verified companies when includeVerified is true
-      if (includeVerified !== 'true') {
-        verifiedQuery.createdBy = { $ne: req.user._id }; // This ensures we don't get any verified companies
-      }
-
       const skip = (parseInt(page) - 1) * parseInt(limit);
 
       // Combine user's companies and verified companies
@@ -268,12 +263,18 @@ router.get('/', authenticate, async (req, res) => {
       // Combine and sort by relevance (user's companies first, then verified)
       companies = [...userCompanies, ...verifiedCompanies];
 
+      // Get total counts for proper pagination
+      const [userCompaniesCount, verifiedCompaniesCount] = await Promise.all([
+        Company.countDocuments(userQuery),
+        Company.countDocuments(verifiedQuery)
+      ]);
+
       // Apply pagination to combined results
       const startIndex = skip;
       const endIndex = startIndex + parseInt(limit);
       companies = companies.slice(startIndex, endIndex);
 
-      total = userCompanies.length + verifiedCompanies.length;
+      total = userCompaniesCount + verifiedCompaniesCount;
     } else {
       // Original behavior - only user's companies
       const skip = (parseInt(page) - 1) * parseInt(limit);

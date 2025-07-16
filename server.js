@@ -4,7 +4,14 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const bodyParser = require('body-parser');
 const mongoose = require('mongoose');
+const passport = require('passport');
 require('dotenv').config();
+
+// Import cleanup function
+const { cleanupExpiredTokens } = require('./scripts/cleanupBlacklist');
+
+// Import OAuth configuration
+const { passport: oauthPassport } = require('./config/oauth');
 
 const taskRoutes = require('./routes/tasks');
 const projectRoutes = require('./routes/projects');
@@ -56,6 +63,9 @@ const connectDB = async () => {
     process.exit(1);
   }
 };
+
+// Initialize Passport
+app.use(passport.initialize());
 
 // Middleware
 app.use(helmet());
@@ -151,6 +161,24 @@ const startServer = async () => {
     app.listen(PORT, () => {
       // Server started successfully
     });
+
+    // Start periodic cleanup of expired tokens (every 6 hours)
+    setInterval(async () => {
+      try {
+        await cleanupExpiredTokens();
+      } catch (error) {
+        console.error('Periodic cleanup error:', error);
+      }
+    }, 6 * 60 * 60 * 1000); // 6 hours
+
+    // Run initial cleanup
+    setTimeout(async () => {
+      try {
+        await cleanupExpiredTokens();
+      } catch (error) {
+        console.error('Initial cleanup error:', error);
+      }
+    }, 60000); // Run after 1 minute
   } catch (error) {
     console.error('❌ Failed to start server:', error.message);
     process.exit(1);

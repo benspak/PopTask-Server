@@ -8,35 +8,65 @@ const { sendInvoiceEmail } = require('../services/emailService');
 router.get('/', authenticate, async (req, res) => {
   try {
     const invoices = await Invoice.find({ createdBy: req.user._id }).populate('clientId projectId');
-    res.json(invoices);
+    res.json({
+      success: true,
+      data: invoices
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error', message: error.message });
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message
+    });
   }
 });
+
 router.post('/', authenticate, async (req, res) => {
-  const { clientId, projectId, lineItems, total } = req.body;
-  const invoice = new Invoice({
-    clientId: clientId === '' ? null : clientId,
-    projectId: projectId === '' ? null : projectId,
-    lineItems,
-    total,
-    createdBy: req.user._id
-  });
-  await invoice.save();
-  res.status(201).json(invoice);
+  try {
+    const { clientId, projectId, lineItems, total } = req.body;
+    const invoice = new Invoice({
+      clientId: clientId === '' ? null : clientId,
+      projectId: projectId === '' ? null : projectId,
+      lineItems,
+      total,
+      createdBy: req.user._id
+    });
+    const savedInvoice = await invoice.save();
+    res.status(201).json({
+      success: true,
+      data: savedInvoice
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message
+    });
+  }
 });
 
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const invoice = await Invoice.findOne({ _id: req.params.id, createdBy: req.user._id }).populate('clientId projectId');
     if (!invoice) {
-      return res.status(404).json({ error: 'Invoice not found' });
+      return res.status(404).json({
+        success: false,
+        error: 'Invoice not found'
+      });
     }
-    res.json(invoice);
+    res.json({
+      success: true,
+      data: invoice
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error', message: error.message });
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message
+    });
   }
 });
+
 router.put('/:id', authenticate, async (req, res) => {
   try {
     const { clientId, projectId, lineItems, total, status, stripePaymentLink } = req.body;
@@ -56,39 +86,89 @@ router.put('/:id', authenticate, async (req, res) => {
       { new: true }
     ).populate('clientId projectId');
 
-    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-    res.json(invoice);
+    if (!invoice) {
+      return res.status(404).json({
+        success: false,
+        error: 'Invoice not found'
+      });
+    }
+    res.json({
+      success: true,
+      data: invoice
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error', message: error.message });
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message
+    });
   }
 });
 
 router.delete('/:id', authenticate, async (req, res) => {
   try {
     const invoice = await Invoice.findOneAndDelete({ _id: req.params.id, createdBy: req.user._id });
-    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-    res.json({ message: 'Invoice deleted successfully' });
+    if (!invoice) {
+      return res.status(404).json({
+        success: false,
+        error: 'Invoice not found'
+      });
+    }
+    res.json({
+      success: true,
+      message: 'Invoice deleted successfully'
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error', message: error.message });
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message
+    });
   }
 });
+
 router.post('/:id/payment-link', authenticate, async (req, res) => {
-  const invoice = await Invoice.findOne({ _id: req.params.id, createdBy: req.user._id });
-  if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-  const url = await createPaymentLink(invoice);
-  invoice.stripePaymentLink = url;
-  invoice.status = 'sent';
-  await invoice.save();
-  res.json({ url });
+  try {
+    const invoice = await Invoice.findOne({ _id: req.params.id, createdBy: req.user._id });
+    if (!invoice) {
+      return res.status(404).json({
+        success: false,
+        error: 'Invoice not found'
+      });
+    }
+    const url = await createPaymentLink(invoice);
+    invoice.stripePaymentLink = url;
+    invoice.status = 'sent';
+    await invoice.save();
+    res.json({
+      success: true,
+      data: { url }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message
+    });
+  }
 });
+
 router.post('/:id/send-email', authenticate, async (req, res) => {
   try {
     const invoice = await Invoice.findOne({ _id: req.params.id, createdBy: req.user._id }).populate('clientId');
-    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    if (!invoice) {
+      return res.status(404).json({
+        success: false,
+        error: 'Invoice not found'
+      });
+    }
 
     // Check if client has email
     if (!invoice.clientId || !invoice.clientId.email) {
-      return res.status(400).json({ error: 'Client email is required to send invoice' });
+      return res.status(400).json({
+        success: false,
+        error: 'Client email is required to send invoice'
+      });
     }
 
     // Create payment link if it doesn't exist
@@ -105,11 +185,17 @@ router.post('/:id/send-email', authenticate, async (req, res) => {
       paymentLink: invoice.stripePaymentLink
     });
 
-    res.json({ success: true, message: 'Invoice sent successfully' });
+    res.json({
+      success: true,
+      message: 'Invoice sent successfully'
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to send invoice email', message: error.message });
+    res.status(500).json({
+      success: false,
+      error: 'Failed to send invoice email',
+      message: error.message
+    });
   }
 });
-// Diagnostic endpoint removed for production
 
 module.exports = router;

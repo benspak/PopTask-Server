@@ -73,6 +73,36 @@ describe('Auth Endpoints', () => {
     }
   });
 
+  it('POST /api/auth/logout should logout the user and invalidate token', async () => {
+    if (!authToken) {
+      console.log('Skipping logout test - no auth token available');
+      return;
+    }
+
+    // First, make a request that should work
+    const res1 = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect([200, 401, 403]).toContain(res1.statusCode);
+
+    // Now logout
+    const res2 = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        refreshToken: refreshToken
+      });
+    expect(res2.statusCode).toBe(200);
+    expect(res2.body.message).toBe('Logged out successfully');
+
+    // Try to use the same token again - should fail
+    const res3 = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res3.statusCode).toBe(401);
+    expect(res3.body.error).toBe('Token invalidated');
+  });
+
   // Add more auth tests: refresh, profile, password reset, etc.
 });
 

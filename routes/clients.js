@@ -45,7 +45,10 @@ router.get('/limits', authenticate, async (req, res) => {
 router.get('/', authenticate, async (req, res) => {
   try {
     const clients = await Client.find({ createdBy: req.user._id });
-    res.json(clients);
+    res.json({
+      success: true,
+      data: clients
+    });
   } catch (error) {
     handleError(error, res, 'fetching clients');
   }

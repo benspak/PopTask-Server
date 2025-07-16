@@ -12,7 +12,10 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: [true, 'Password is required'],
+    required: function() {
+      // Password is only required if no OAuth provider is set
+      return !this.oauthProviders || Object.keys(this.oauthProviders).length === 0;
+    },
     minlength: [12, 'Password must be at least 12 characters long'],
     validate: {
       validator: function(password) {
@@ -68,6 +71,15 @@ const userSchema = new mongoose.Schema({
     enum: ['basic', 'pro', 'admin'],
     default: 'basic'
   },
+  // OAuth provider information
+  oauthProviders: {
+    google: {
+      id: String,
+      email: String,
+      name: String,
+      picture: String
+    }
+  },
   isEmailVerified: {
     type: Boolean,
     default: false
@@ -120,6 +132,7 @@ userSchema.index({ userType: 1 });
 userSchema.index({ isActive: 1 });
 userSchema.index({ emailVerificationToken: 1 });
 userSchema.index({ passwordResetToken: 1 });
+userSchema.index({ 'oauthProviders.google.id': 1 });
 
 // Virtual for full name
 userSchema.virtual('fullName').get(function() {
@@ -131,10 +144,15 @@ userSchema.virtual('isLocked').get(function() {
   return !!(this.lockUntil && this.lockUntil > Date.now());
 });
 
+// Virtual to check if user has OAuth providers
+userSchema.virtual('hasOAuthProviders').get(function() {
+  return this.oauthProviders && this.oauthProviders.google?.id;
+});
+
 // Pre-save middleware to hash password
 userSchema.pre('save', async function(next) {
-  // Only hash the password if it has been modified (or is new)
-  if (!this.isModified('password')) return next();
+  // Only hash the password if it has been modified (or is new) and exists
+  if (!this.isModified('password') || !this.password) return next();
 
   try {
     // Hash password with salt rounds of 12
@@ -157,6 +175,7 @@ userSchema.pre('save', function(next) {
 
 // Instance method to compare password
 userSchema.methods.comparePassword = async function(candidatePassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
@@ -226,6 +245,99 @@ userSchema.statics.findByEmail = function(email) {
 // Static method to find by username
 userSchema.statics.findByUsername = function(username) {
   return this.findOne({ username: username.toLowerCase() });
+};
+
+// Static method to find by OAuth provider ID
+userSchema.statics.findByOAuthProvider = function(provider, providerId) {
+  return this.findOne({ [`oauthProviders.${provider}.id`]: providerId });
+};
+
+// Static method to find or create user by OAuth
+userSchema.statics.findOrCreateByOAuth = async function(provider, profile) {
+  let user = await this.findByOAuthProvider(provider, profile.id);
+
+  if (!user) {
+    // Check if user exists by email
+    user = await this.findByEmail(profile.email);
+
+    if (user) {
+      // Link existing account to OAuth provider
+      user.oauthProviders = user.oauthProviders || {};
+      user.oauthProviders[provider] = {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        picture: profile.picture
+      };
+      user.isEmailVerified = true; // OAuth users are considered verified
+      await user.save();
+    } else {
+      // Create new user
+      const username = await this.generateUniqueUsername(profile.username || profile.name);
+      user = new this({
+        email: profile.email,
+        firstName: profile.firstName || profile.name.split(' ')[0] || '',
+        lastName: profile.lastName || profile.name.split(' ').slice(1).join(' ') || '',
+        displayName: profile.name,
+        username,
+        profilePicture: profile.picture,
+        oauthProviders: {
+          [provider]: {
+            id: profile.id,
+            email: profile.email,
+            name: profile.name,
+            picture: profile.picture
+          }
+        },
+        isEmailVerified: true // OAuth users are considered verified
+      });
+      await user.save();
+    }
+  }
+
+  return user;
+};
+
+// Static method to generate unique username
+userSchema.statics.generateUniqueUsername = async function(baseUsername) {
+  if (!baseUsername) {
+    baseUsername = 'user';
+  }
+
+  // Clean username (only alphanumeric, underscores, hyphens)
+  let cleanUsername = baseUsername.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+
+  // Ensure it starts with a letter
+  if (!/^[a-z]/.test(cleanUsername)) {
+    cleanUsername = 'user' + cleanUsername;
+  }
+
+  // Ensure minimum length
+  if (cleanUsername.length < 3) {
+    cleanUsername = cleanUsername + '123';
+  }
+
+  // Truncate if too long
+  if (cleanUsername.length > 30) {
+    cleanUsername = cleanUsername.substring(0, 30);
+  }
+
+  let username = cleanUsername;
+  let counter = 1;
+
+  // Keep trying until we find a unique username
+  while (await this.findByUsername(username)) {
+    username = `${cleanUsername}${counter}`;
+    counter++;
+
+    // Prevent infinite loop
+    if (counter > 100) {
+      username = `user${Date.now()}`;
+      break;
+    }
+  }
+
+  return username;
 };
 
 module.exports = mongoose.model('User', userSchema);

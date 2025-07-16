@@ -11,6 +11,7 @@ const {
   authRateLimit
 } = require('../middleware/auth');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
+const passport = require('passport');
 
 const router = express.Router();
 
@@ -267,15 +268,44 @@ router.post('/login', authLimiter, validateLogin, handleValidationErrors, async 
 // @access  Private
 router.post('/logout', authenticate, async (req, res) => {
   try {
-    // In a more sophisticated implementation, you might want to:
-    // 1. Add the token to a blacklist
-    // 2. Invalidate the refresh token
-    // 3. Log the logout event
+    const authHeader = req.headers.authorization;
+    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
+
+    // Decode token to get expiration
+    const jwt = require('jsonwebtoken');
+    const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
+    const decoded = jwt.verify(token, JWT_SECRET, {
+      issuer: 'popvia-api',
+      audience: 'popvia-users'
+    });
+
+        // Add token to blacklist
+    const TokenBlacklist = require('../models/TokenBlacklist');
+    await TokenBlacklist.addToBlacklist(token, req.user._id, new Date(decoded.exp * 1000));
+
+    // Also blacklist refresh token if provided in request body
+    const { refreshToken } = req.body;
+    if (refreshToken) {
+      try {
+        const refreshDecoded = jwt.verify(refreshToken, JWT_SECRET, {
+          issuer: 'popvia-api',
+          audience: 'popvia-users'
+        });
+        await TokenBlacklist.addToBlacklist(refreshToken, req.user._id, new Date(refreshDecoded.exp * 1000));
+      } catch (refreshError) {
+        // Ignore refresh token errors during logout
+        console.log('Invalid refresh token during logout:', refreshError.message);
+      }
+    }
+
+    // Log the logout event
+    console.log(`User ${req.user._id} logged out at ${new Date().toISOString()}`);
 
     res.json({
       message: 'Logged out successfully'
     });
   } catch (error) {
+    console.error('Logout error:', error);
     res.status(500).json({
       error: 'Logout failed',
       message: 'Failed to logout'
@@ -302,6 +332,16 @@ router.post('/refresh', async (req, res) => {
     // Verify refresh token using the same JWT secret
     const jwt = require('jsonwebtoken');
     const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
+
+    // Check if refresh token is blacklisted
+    const TokenBlacklist = require('../models/TokenBlacklist');
+    const isBlacklisted = await TokenBlacklist.isBlacklisted(refreshToken);
+    if (isBlacklisted) {
+      return res.status(401).json({
+        error: 'Token invalidated',
+        message: 'This refresh token has been invalidated due to logout'
+      });
+    }
 
     // Verifying refresh token
     const decoded = jwt.verify(refreshToken, JWT_SECRET, {
@@ -905,6 +945,115 @@ router.get('/validate', authenticate, async (req, res) => {
       valid: false,
       error: 'Token validation failed',
       message: 'Invalid or expired token'
+    });
+  }
+});
+
+// OAuth Routes
+// @route   GET /api/auth/google
+// @desc    Initiate Google OAuth login
+// @access  Public
+router.get('/google', (req, res, next) => {
+  passport.authenticate('google', {
+    scope: ['profile', 'email'],
+    prompt: 'select_account'
+  })(req, res, next);
+});
+
+// @route   GET /api/auth/google/callback
+// @desc    Google OAuth callback
+// @access  Public
+router.get('/google/callback', (req, res, next) => {
+  passport.authenticate('google', { session: false }, (err, user, info) => {
+    if (err) {
+      return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?error=oauth_failed`);
+    }
+
+    if (!user) {
+      return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?error=oauth_failed`);
+    }
+
+    // Generate tokens
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    // Redirect to frontend with tokens
+    const redirectUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/oauth-callback?token=${token}&refreshToken=${refreshToken}&provider=google`;
+    res.redirect(redirectUrl);
+  })(req, res, next);
+});
+
+
+
+// @route   POST /api/auth/oauth/token
+// @desc    Exchange OAuth tokens for JWT (for mobile apps or direct API calls)
+// @access  Public
+router.post('/oauth/token', async (req, res) => {
+  try {
+    const { provider, accessToken } = req.body;
+
+    if (!provider || !accessToken) {
+      return res.status(400).json({
+        error: 'Missing parameters',
+        message: 'Provider and access token are required'
+      });
+    }
+
+    // Verify the OAuth token with the provider
+    let userProfile;
+
+    if (provider === 'google') {
+      const response = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+
+      if (!response.ok) {
+        return res.status(401).json({
+          error: 'Invalid OAuth token',
+          message: 'Failed to verify Google OAuth token'
+        });
+      }
+
+      const profile = await response.json();
+      userProfile = {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        firstName: profile.given_name,
+        lastName: profile.family_name,
+        picture: profile.picture
+      };
+    } else {
+      return res.status(400).json({
+        error: 'Unsupported provider',
+        message: 'Only Google is supported'
+      });
+    }
+
+    // Find or create user
+    const user = await User.findOrCreateByOAuth(provider, userProfile);
+
+    // Update last login
+    user.lastLogin = new Date();
+    await user.save();
+
+    // Generate tokens
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    res.json({
+      success: true,
+      message: 'OAuth authentication successful',
+      user: user.toPublicJSON(),
+      token,
+      refreshToken
+    });
+
+  } catch (error) {
+    console.error('OAuth token exchange error:', error);
+    res.status(500).json({
+      error: 'OAuth authentication failed',
+      message: 'Failed to authenticate with OAuth provider'
     });
   }
 });
