@@ -294,18 +294,13 @@ router.post('/logout', authenticate, async (req, res) => {
         await TokenBlacklist.addToBlacklist(refreshToken, req.user._id, new Date(refreshDecoded.exp * 1000));
       } catch (refreshError) {
         // Ignore refresh token errors during logout
-        console.log('Invalid refresh token during logout:', refreshError.message);
       }
     }
-
-    // Log the logout event
-    console.log(`User ${req.user._id} logged out at ${new Date().toISOString()}`);
 
     res.json({
       message: 'Logged out successfully'
     });
   } catch (error) {
-    console.error('Logout error:', error);
     res.status(500).json({
       error: 'Logout failed',
       message: 'Failed to logout'
@@ -412,7 +407,6 @@ router.get('/me', authenticate, async (req, res) => {
       user: user.toPublicJSON()
     });
   } catch (error) {
-    console.error('Error in /auth/me:', error);
     res.status(500).json({
       error: 'Failed to get profile',
       message: 'Failed to retrieve user profile'
@@ -471,7 +465,6 @@ router.put('/profile', authenticate, requireEmailVerification, validateProfileUp
     });
 
   } catch (error) {
-    console.error('Error in profile update:', error);
     res.status(500).json({
       error: 'Profile update failed',
       message: 'Failed to update user profile'
@@ -516,7 +509,6 @@ router.put('/profile-picture', authenticate, requireEmailVerification, async (re
     });
 
   } catch (error) {
-    console.error('Error in profile picture update:', error);
     res.status(500).json({
       error: 'Profile picture update failed',
       message: 'Failed to update profile picture'
@@ -1050,7 +1042,6 @@ router.post('/oauth/token', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('OAuth token exchange error:', error);
     res.status(500).json({
       error: 'OAuth authentication failed',
       message: 'Failed to authenticate with OAuth provider'

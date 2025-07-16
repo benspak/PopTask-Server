@@ -43,7 +43,6 @@ router.get('/initial-data', authenticate, async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Dashboard initial data error:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to load dashboard data'

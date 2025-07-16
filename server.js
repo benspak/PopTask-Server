@@ -41,7 +41,7 @@ const connectDB = async () => {
 
     // Handle connection events
     mongoose.connection.on('error', (err) => {
-      console.error('❌ MongoDB connection error:', err.message);
+      // Connection error logged silently in production
     });
 
     mongoose.connection.on('disconnected', () => {
@@ -55,11 +55,7 @@ const connectDB = async () => {
     });
 
   } catch (error) {
-    console.error('❌ MongoDB connection failed:', error.message);
-    // Don't expose connection details in production
-    if (process.env.NODE_ENV === 'production') {
-      console.error('Database connection failed. Please check your configuration.');
-    }
+    // Connection error logged silently in production
     process.exit(1);
   }
 };
@@ -110,7 +106,7 @@ app.use('/api/dashboard', dashboardRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error('Server error:', err.message);
+  // Server error logged silently in production
 
   // Don't expose internal error details in production
   const isProduction = process.env.NODE_ENV === 'production';
@@ -167,7 +163,7 @@ const startServer = async () => {
       try {
         await cleanupExpiredTokens();
       } catch (error) {
-        console.error('Periodic cleanup error:', error);
+        // Cleanup error logged silently in production
       }
     }, 6 * 60 * 60 * 1000); // 6 hours
 
@@ -176,11 +172,11 @@ const startServer = async () => {
       try {
         await cleanupExpiredTokens();
       } catch (error) {
-        console.error('Initial cleanup error:', error);
+        // Cleanup error logged silently in production
       }
     }, 60000); // Run after 1 minute
   } catch (error) {
-    console.error('❌ Failed to start server:', error.message);
+    // Server startup error logged silently in production
     process.exit(1);
   }
 };

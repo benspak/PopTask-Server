@@ -37,7 +37,7 @@ router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), a
       }).select('title description completed timeTracking dueDate tags createdAt updatedAt estimatedTime');
     }
 
-    // Debug logging removed for production
+
 
     // Calculate project statistics
     const totalTasks = tasks.length;
@@ -66,7 +66,7 @@ router.get('/shared/:token', optionalSharedAuth, checkUsernameAccess(Project), a
       completionRate = Math.round((completedTasks / totalTasks) * 100);
     }
 
-    // Debug statistics removed for production
+
 
     // Only increment view count and update last viewed time if user is authenticated
     if (req.user) {

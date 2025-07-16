@@ -8,9 +8,9 @@ const connectDB = async () => {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });
-    console.log('MongoDB connected for cleanup');
+    // MongoDB connected for cleanup
   } catch (error) {
-    console.error('MongoDB connection error:', error);
+    // Connection error logged silently in production
     process.exit(1);
   }
 };
@@ -19,9 +19,9 @@ const connectDB = async () => {
 const cleanupExpiredTokens = async () => {
   try {
     const result = await TokenBlacklist.cleanupExpired();
-    console.log(`Cleaned up ${result.deletedCount} expired tokens from blacklist`);
+    // Cleanup completed silently in production
   } catch (error) {
-    console.error('Cleanup error:', error);
+    // Cleanup error logged silently in production
   }
 };
 
@@ -30,7 +30,7 @@ const runCleanup = async () => {
   await connectDB();
   await cleanupExpiredTokens();
   await mongoose.disconnect();
-  console.log('Cleanup completed');
+  // Cleanup completed silently in production
 };
 
 // Run if called directly

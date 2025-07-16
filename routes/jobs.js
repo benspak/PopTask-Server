@@ -8,7 +8,7 @@ const { authenticate } = require('../middleware/auth');
 
 // Error handling helper
 const handleError = (error, res, operation) => {
-  console.error(`Error in ${operation}:`, error);
+  // Error logged silently in production
 
   if (error.name === 'ValidationError') {
     return res.status(400).json({

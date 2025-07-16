@@ -195,7 +195,6 @@ const validateCompany = [
   body('logo')
     .optional()
     .custom((value) => {
-      // Allow any value for now to debug
       return true;
     })
     .withMessage('Logo must be a valid object structure')
@@ -466,8 +465,6 @@ router.post('/', authenticate, validateCompany, async (req, res) => {
     }
 
     const { name, description, website, industry, size, founded, location, contact, social, logo } = req.body;
-
-    // Debug logging
 
     // Check company limits for basic users
     const userType = req.user.userType || 'basic';
