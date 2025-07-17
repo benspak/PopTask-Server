@@ -24,9 +24,13 @@ router.get('/', authenticate, async (req, res) => {
 router.post('/', authenticate, async (req, res) => {
   try {
     const { clientId, projectId, lineItems, total } = req.body;
+
+    // Handle "general" projectId case - set to null for general tasks
+    const processedProjectId = (projectId === '' || projectId === 'general') ? null : projectId;
+
     const invoice = new Invoice({
       clientId: clientId === '' ? null : clientId,
-      projectId: projectId === '' ? null : projectId,
+      projectId: processedProjectId,
       lineItems,
       total,
       createdBy: req.user._id
@@ -74,7 +78,10 @@ router.put('/:id', authenticate, async (req, res) => {
 
     // Only update fields that are provided
     if (clientId !== undefined) updateData.clientId = clientId === '' ? null : clientId;
-    if (projectId !== undefined) updateData.projectId = projectId === '' ? null : projectId;
+    if (projectId !== undefined) {
+      // Handle "general" projectId case - set to null for general tasks
+      updateData.projectId = (projectId === '' || projectId === 'general') ? null : projectId;
+    }
     if (lineItems !== undefined) updateData.lineItems = lineItems;
     if (total !== undefined) updateData.total = total;
     if (status !== undefined) updateData.status = status;

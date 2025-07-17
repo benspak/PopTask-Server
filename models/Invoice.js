@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const invoiceSchema = new mongoose.Schema({
   clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client', required: true },
-  projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
+  projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: false },
   lineItems: [{
     description: String,
     hours: Number,
