@@ -1,32 +1,36 @@
 # PopVia Backend API
 
-A production-ready Node.js/Express backend for the PopVia application with MongoDB integration, comprehensive JWT authentication, user management, file upload capabilities, sharing features, time tracking, collaboration tools, shared content management, company verification, invoice processing, and payment integration.
+A production-ready Node.js/Express backend for the PopVia application with MongoDB integration, comprehensive JWT authentication, OAuth support, user management, file upload capabilities, sharing features, time tracking, collaboration tools, shared content management, company verification, invoice processing, payment integration, job board, proposal templates, and team management.
 
 ## 💰 Business Value
 
-**Target Market**: SaaS productivity platform serving SMBs and freelancers
+**Target Market**: SaaS productivity platform serving SMBs, freelancers, and agencies
 **Revenue Potential**: $20M+ ARR by 2050 through scalable subscription model
-**Value Delivered**: 10x ROI through time savings, team collaboration, and business management
-**Key Features**: User authentication, task sharing, project management, file storage, time tracking, collaboration, shared content management, company verification, invoice processing, payment integration
+**Value Delivered**: 10x ROI through time savings, team collaboration, business management, and client acquisition
+**Key Features**: Complete business management API with authentication, collaboration, job board, proposal templates, invoicing, and analytics
 
 ## 🚀 Features
 
-- **RESTful API** for task, project, user, company, client, and invoice management
-- **Comprehensive Authentication** with JWT, refresh tokens, email verification, and account locking
-- **User Management** with registration, login, password reset, and profile management
-- **MongoDB Integration** with Mongoose ODM
-- **File Upload System** with GridFS storage (10MB limit)
-- **Task & Project Sharing** with permission-based access control
+- **RESTful API** for task, project, user, company, client, invoice, job, proposal template, and team management
+- **Comprehensive Authentication** with JWT, refresh tokens, OAuth (Google), email verification, and account locking
+- **User Management** with registration, login, password reset, profile management, and user tiers (Basic, Pro, Admin)
+- **MongoDB Integration** with Mongoose ODM and optimized queries
+- **File Upload System** with GridFS storage (10MB limit) and image processing
+- **Task & Project Sharing** with permission-based access control and public links
 - **Shared Content System** for viewing tasks and projects shared with users
-- **Time Tracking** with start/stop timer, session history, and statistics
+- **Time Tracking** with start/stop timer, session history, and detailed statistics
 - **User Limits** with Basic (10 tasks/5 projects) and Pro (unlimited) tiers
 - **Collaboration Features** with username-based sharing and public links
 - **Shared Project Task Creation** allowing users to add tasks to shared projects
-- **Company Management** with verification system, public profiles, and logo uploads
-- **Client Management** with contact tracking and project relationships
-- **Invoice System** with line items, calculations, and status tracking
+- **Company Management** with verification system, public profiles, logo uploads, and analytics
+- **Client Management** with contact tracking, project relationships, and engagement analytics
+- **Invoice System** with line items, calculations, status tracking, and payment processing
 - **Payment Integration** with Stripe for subscriptions and invoice payments
-- **Email System** with Resend for verification, notifications, and invoice delivery
+- **Job Board System** with job posting, public job board, application management, and analytics
+- **Proposal Templates** with variable system, categories, public sharing, and usage analytics
+- **Team Management** with role-based permissions, member invitations, and team analytics
+- **Email System** with Resend for verification, notifications, invoice delivery, and pro welcome emails
+- **OAuth Integration** with Google OAuth for seamless login
 - **CORS Configuration** for cross-origin requests
 - **Security Headers** with Helmet.js
 - **Rate Limiting** on authentication and payment endpoints
@@ -35,6 +39,7 @@ A production-ready Node.js/Express backend for the PopVia application with Mongo
 - **Input Validation** with express-validator
 - **Environment Configuration** for flexible deployment
 - **Feedback System** for user suggestions and bug reports
+- **Analytics & Statistics** for comprehensive business insights
 
 ## 📋 Prerequisites
 
@@ -70,6 +75,10 @@ MAX_FILE_SIZE=10485760
 
 # Authentication
 JWT_SECRET=your-super-secret-jwt-key-change-in-production
+
+# OAuth Configuration (OPTIONAL)
+GOOGLE_CLIENT_ID=your-google-client-id-here
+GOOGLE_CLIENT_SECRET=your-google-client-secret-here
 
 # Email Configuration (for verification and password reset)
 EMAIL_HOST=smtp.gmail.com
@@ -168,6 +177,9 @@ docker-compose down
 - `PUT /api/auth/change-password` - Change password
 - `GET /api/auth/profile/:username` - Get public user profile by username
 - `PUT /api/auth/profile-picture` - Update profile picture
+- `GET /api/auth/google` - Initiate Google OAuth login
+- `GET /api/auth/google/callback` - Google OAuth callback
+- `POST /api/auth/oauth/token` - Exchange OAuth tokens for JWT
 
 ### Tasks
 - `GET /api/tasks` - Get all tasks (with filtering)
@@ -206,6 +218,7 @@ docker-compose down
 - `POST /api/companies/:id/request-verification` - Request company verification
 - `POST /api/companies/:id/generate-public-link` - Generate public company link
 - `GET /api/companies/public/:slug/:token` - Get public company details
+- `GET /api/companies/stats` - Get company statistics
 
 ### Clients
 - `GET /api/clients` - Get all clients
@@ -223,6 +236,40 @@ docker-compose down
 - `POST /api/invoices/:id/payment-link` - Generate payment link
 - `POST /api/invoices/:id/send-email` - Send invoice email
 
+### Jobs
+- `GET /api/jobs` - Get all jobs (user's jobs)
+- `GET /api/jobs/:id` - Get job by ID
+- `POST /api/jobs` - Create new job
+- `PUT /api/jobs/:id` - Update job
+- `DELETE /api/jobs/:id` - Delete job
+- `GET /api/jobs/public` - Get public job board
+- `POST /api/jobs/:id/publish` - Publish job
+- `POST /api/jobs/:id/apply` - Apply for job
+- `GET /api/jobs/:id/applications` - Get job applications
+- `GET /api/jobs/:slug` - Get job by slug (public)
+
+### Proposal Templates
+- `GET /api/proposal-templates` - Get all templates
+- `GET /api/proposal-templates/:id` - Get template by ID
+- `POST /api/proposal-templates` - Create new template
+- `PUT /api/proposal-templates/:id` - Update template
+- `DELETE /api/proposal-templates/:id` - Delete template
+- `GET /api/proposal-templates/public` - Get public templates
+- `POST /api/proposal-templates/:id/duplicate` - Duplicate template
+- `POST /api/proposal-templates/:id/generate` - Generate proposal from template
+- `GET /api/proposal-templates/categories` - Get template categories
+
+### Teams
+- `GET /api/teams` - Get all teams
+- `GET /api/teams/:id` - Get team by ID
+- `POST /api/teams` - Create new team
+- `PUT /api/teams/:id` - Update team
+- `DELETE /api/teams/:id` - Delete team
+- `POST /api/teams/:id/members` - Add team member
+- `DELETE /api/teams/:id/members/:userId` - Remove team member
+- `PUT /api/teams/:id/members/:userId/role` - Update member role
+- `GET /api/teams/limits` - Get team limits for user
+
 ### Payments
 - `POST /api/payments/create-link` - Create Stripe payment link
 - `POST /api/payments/webhook` - Handle Stripe webhooks
@@ -239,6 +286,10 @@ docker-compose down
 - `PUT /api/tasks/shared/:token` - Update shared task
 - `PUT /api/projects/shared/:token` - Update shared project
 
+### Dashboard
+- `GET /api/dashboard` - Get dashboard statistics and data
+- `GET /api/dashboard/stats` - Get comprehensive analytics
+
 ### Feedback
 - `POST /api/feedback` - Send feedback email
 
@@ -249,6 +300,12 @@ docker-compose down
 - `?tag=analytics` - Filter by tag
 - `?completed=true` - Filter by completion status
 - `?search=keyword` - Search in title and description
+
+### Job Filtering
+- `?category=engineering` - Filter by job category
+- `?type=full-time` - Filter by job type
+- `?locationType=remote` - Filter by location type
+- `?search=keyword` - Search in job title and description
 
 ## 📊 Data Models
 
@@ -272,6 +329,9 @@ docker-compose down
   failedLoginAttempts: Number (default: 0),
   lockUntil: Date,
   role: String (enum: ['user', 'admin'], default: 'user'),
+  oauthProvider: String,
+  oauthId: String,
+  lastLogin: Date,
   createdAt: Date,
   updatedAt: Date
 }
@@ -344,11 +404,132 @@ docker-compose down
 }
 ```
 
+### Company Schema
+```javascript
+{
+  name: String (required),
+  description: String,
+  industry: String,
+  size: String (enum: ['startup', 'small', 'medium', 'large']),
+  website: String,
+  logo: String,
+  location: {
+    city: String,
+    state: String,
+    country: String
+  },
+  isVerified: Boolean (default: false),
+  verificationToken: String,
+  isActive: Boolean (default: true),
+  shareToken: String (unique),
+  slug: String (unique),
+  createdBy: ObjectId (ref: 'User'),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Job Schema
+```javascript
+{
+  title: String (required),
+  description: String,
+  requirements: String,
+  responsibilities: String,
+  category: String (enum: ['engineering', 'design', 'marketing', 'sales', 'product', 'operations', 'finance', 'hr', 'legal', 'customer-support', 'data-science', 'devops', 'qa', 'content', 'other']),
+  type: String (enum: ['full-time', 'part-time', 'contract', 'internship', 'freelance']),
+  level: String (enum: ['entry', 'junior', 'mid', 'senior', 'lead', 'executive']),
+  location: {
+    type: String (enum: ['remote', 'onsite', 'hybrid']),
+    city: String,
+    state: String,
+    country: String
+  },
+  salary: {
+    min: Number,
+    max: Number,
+    currency: String (default: 'USD'),
+    period: String (enum: ['hourly', 'daily', 'weekly', 'monthly', 'yearly'])
+  },
+  skills: [String],
+  status: String (enum: ['draft', 'published', 'paused', 'closed', 'archived']),
+  isActive: Boolean (default: true),
+  publishedAt: Date,
+  expiresAt: Date,
+  slug: String (unique),
+  shareToken: String (unique),
+  viewCount: Number (default: 0),
+  applicationCount: Number (default: 0),
+  applications: [{
+    name: String,
+    email: String,
+    phone: String,
+    coverLetter: String,
+    portfolio: String,
+    appliedAt: Date
+  }],
+  companyId: ObjectId (ref: 'Company'),
+  createdBy: ObjectId (ref: 'User'),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Proposal Template Schema
+```javascript
+{
+  title: String (required),
+  description: String,
+  category: String (enum: ['web-development', 'mobile-development', 'design', 'consulting', 'marketing', 'maintenance', 'other']),
+  content: String (required),
+  variables: [{
+    name: String,
+    description: String,
+    defaultValue: String,
+    required: Boolean
+  }],
+  isPublic: Boolean (default: false),
+  isActive: Boolean (default: true),
+  usageCount: Number (default: 0),
+  lastUsedAt: Date,
+  tags: [String],
+  estimatedValue: Number (default: 0),
+  estimatedHours: Number (default: 0),
+  userId: ObjectId (ref: 'User'),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Team Schema
+```javascript
+{
+  name: String (required),
+  description: String,
+  owner: ObjectId (ref: 'User', required),
+  members: [{
+    user: ObjectId (ref: 'User', required),
+    role: String (enum: ['admin', 'member', 'viewer'], default: 'member'),
+    joinedAt: Date (default: Date.now)
+  }],
+  projects: [ObjectId (ref: 'Project')],
+  isActive: Boolean (default: true),
+  settings: {
+    allowMemberInvites: Boolean (default: true),
+    requireApproval: Boolean (default: false),
+    defaultRole: String (enum: ['member', 'viewer'], default: 'member')
+  },
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
 ## 🔒 Security Features
 
 ### Implemented Security
 - **JWT Authentication** - Secure token-based authentication with 15-minute expiration
 - **Refresh Tokens** - 7-day refresh tokens for seamless user experience
+- **OAuth Integration** - Google OAuth with automatic account creation
 - **Password Hashing** - bcryptjs with 12 salt rounds
 - **Email Verification** - Required email verification for new accounts
 - **Password Reset** - Secure password reset via email with 1-hour token expiration
@@ -362,6 +543,7 @@ docker-compose down
 - **Password Requirements** - Minimum 12 characters with uppercase, lowercase, and special character
 - **User Limits** - Basic users limited to 10 tasks and 5 projects
 - **Access Control** - Proper validation for shared content access
+- **Pro Features** - Role-based access control for premium features
 
 ### Production Security Checklist
 - [x] Use HTTPS in production
@@ -372,11 +554,13 @@ docker-compose down
 - [x] Secure file uploads
 - [x] Add rate limiting
 - [x] Implement authentication
+- [x] Add OAuth integration
 - [x] Add email verification
 - [x] Add password reset functionality
 - [x] Add account locking
 - [x] Add password strength requirements
 - [x] Add user limits and access control
+- [x] Add role-based permissions
 - [ ] Add request logging
 - [ ] Add API documentation
 
@@ -397,12 +581,15 @@ npm run test:coverage
 ### Test Coverage
 - Unit tests for models
 - Integration tests for routes
-- Authentication tests
+- Authentication tests (including OAuth)
 - File upload tests
 - Sharing functionality tests
 - Time tracking tests
 - User limits tests
 - Shared content tests
+- Job board tests
+- Proposal template tests
+- Team management tests
 
 ## 📈 Monitoring & Logging
 
@@ -411,10 +598,14 @@ npm run test:coverage
 - Server uptime
 - Memory usage
 - Response times
+- API endpoint availability
 
 ### Logging
 - HTTP request logging with Morgan
 - Error logging to console
+- OAuth authentication logging
+- Payment processing logs
+- File upload logs
 - Production: Configure external logging service
 
 ## 🔧 Development Scripts
@@ -464,7 +655,9 @@ npm run restore
 2. Configure MongoDB connection string
 3. Set CORS origins
 4. Configure JWT secrets
-5. Set up email service credentials (Resend recommended)
+5. Set up OAuth credentials (Google)
+6. Set up email service credentials (Resend recommended)
+7. Configure Stripe API keys
 
 ### Platform Deployment
 - **Render.com**: Web Service deployment
@@ -477,12 +670,20 @@ See the main [DEPLOYMENT.md](../DEPLOYMENT.md) for detailed instructions.
 ## 📚 API Documentation
 
 ### Authentication Flow
-1. User registers with email/password
-2. Verification email sent automatically
-3. User verifies email
+1. User registers with email/password or uses OAuth
+2. Verification email sent automatically (for email registration)
+3. User verifies email (if required)
 4. User can login and receive JWT tokens
 5. Refresh tokens used for session management
 6. Account locked after 5 failed attempts
+
+### OAuth Flow
+1. User clicks OAuth login button
+2. Redirected to OAuth provider (Google)
+3. User authorizes application
+4. Callback processes user data
+5. User account created/updated automatically
+6. JWT tokens generated and returned
 
 ### Time Tracking Flow
 1. User starts timer on a task
@@ -496,6 +697,20 @@ See the main [DEPLOYMENT.md](../DEPLOYMENT.md) for detailed instructions.
 2. Shared content appears in recipient's shared panel
 3. Recipient can view and optionally edit (based on permissions)
 4. Public share links available for external access
+
+### Job Board Flow
+1. Pro users create job postings
+2. Jobs can be published to public board
+3. Candidates apply through public interface
+4. Applications tracked and managed
+5. Analytics available for job performance
+
+### Proposal Template Flow
+1. Users create reusable templates with variables
+2. Templates can be shared publicly
+3. Users generate client-specific proposals
+4. Template usage tracked for analytics
+5. Templates organized by category and tags
 
 ### Error Responses
 All endpoints return consistent error responses:
@@ -532,7 +747,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ---
 
-**Built with ❤️ for productive task management**
+**Built with ❤️ for productive business management**
 
 *PopVia Backend - Powering productivity since 2025*
 
@@ -545,6 +760,8 @@ The application sends several types of emails using Resend:
 - **Shared Access**: Sent when users share tasks/projects
 - **Feedback**: Sent when users submit feedback
 - **Pro Welcome**: Sent when users upgrade to pro membership
+- **Company Verification**: Sent when companies request verification
+- **Job Applications**: Sent when candidates apply for jobs
 
 ### Pro Welcome Email
 
@@ -594,3 +811,22 @@ node scripts/upgrade-user-to-pro.js user@example.com
 - `POST /api/tasks/:id/share` - Share task with user
 - `POST /api/projects/:id/share` - Share project with user
 - `GET /api/shared-content` - Get shared content
+
+### Companies & Clients
+- `GET /api/companies` - Get user's companies
+- `POST /api/companies` - Create new company
+- `GET /api/clients` - Get user's clients
+- `POST /api/clients` - Create new client
+
+### Jobs & Proposals
+- `GET /api/jobs` - Get user's jobs
+- `POST /api/jobs` - Create new job
+- `GET /api/jobs/public` - Get public job board
+- `GET /api/proposal-templates` - Get user's templates
+- `POST /api/proposal-templates` - Create new template
+- `GET /api/proposal-templates/public` - Get public templates
+
+### Teams
+- `GET /api/teams` - Get user's teams
+- `POST /api/teams` - Create new team
+- `PUT /api/teams/:id/members` - Add team member
